@@ -160,6 +160,8 @@ const AR: Record<string, string> = {
   Saved: 'اتحفظ',
   'Every way something leaves this phone, in plain words. Nothing else is sent.': 'كل حاجة بتطلع من الموبايل، بكلام بسيط. مفيش حاجة تانية بتتبعت.',
   'What leaves your phone': 'اللي بيطلع من موبايلك',
+  Privacy: 'الخصوصية',
+  'What leaves your phone, and where it goes': 'اللي بيطلع من موبايلك، ويروح فين',
 };
 
 /** `Say “X” to start` and other sentences with a name in them. */
