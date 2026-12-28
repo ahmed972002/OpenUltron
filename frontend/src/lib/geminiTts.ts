@@ -7,6 +7,7 @@
  * voice instead: it never goes silent.
  */
 import { pcKeys } from './brain';
+import { bump, countChars } from './quota';
 import { onPhone, speakNative } from './phone';
 import type { PersonaId } from './persona';
 import type { VoicePreset } from './voices';
@@ -141,9 +142,14 @@ export async function speakReply(text: string, s: SpeakOptions): Promise<void> {
   if (key && !resting()) {
     try {
       await play(await googleSpeech(said, s.lang, voiceFor(s.voice, s.persona), key));
+      // The free-tier tally in Settings, Free usage: what this phone sent today.
+      bump('voice');
+      countChars(said.length);
       return;
     } catch (e) {
       const status = (e as { status?: number }).status;
+      // Google refusing is the real sign the free allowance is spent: Settings says so.
+      if (status === 403 || status === 429) bump('refused');
       // A quota or a key Google refuses will not fix itself in the next sentence.
       if (status === 400 || status === 401 || status === 403 || status === 404 || status === 429) rest();
     }

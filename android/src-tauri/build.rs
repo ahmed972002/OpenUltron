@@ -32,7 +32,9 @@ fn main() {
             )
             .plugin("ultronpilot", plugin(&["state", "allow", "fly", "halt", "learn", "replay", "lessons", "unlearn"]))
             .plugin("ultroncommand", plugin(&["run", "lookup"]))
-            .plugin("ultronupdate", plugin(&["state", "get", "install"])),
+            .plugin("ultronupdate", plugin(&["state", "get", "install"]))
+            .plugin("ultroncalendar", plugin(&["state", "ask", "upcoming"]))
+            .plugin("ultronremind", plugin(&["state", "ask", "schedule", "cancel", "list", "settings"])),
     )
     .expect("tauri build");
 }

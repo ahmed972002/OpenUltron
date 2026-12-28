@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- "Wake me at 7": hands it to your clock app. Android grants this without asking. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Calendar (CalendarPlugin.kt): what is coming up. Asked for the first time it is needed. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Reminders (RemindPlugin.kt): a notification at the minute he asked for, app open or not. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Reminders set them all again after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Updates (UpdatePlugin.kt): lets Ultron open Android's installer for its own new version. Android asks you each time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
@@ -45,6 +52,15 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Reminders: the alarm Android wakes at the time he asked for, and the restart that sets them again. -->
+        <receiver android:name=".RemindReceiver" android:exported="false" />
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
         <!-- Pilot: off until you switch it on in Android's Accessibility settings. Only Android can start it. -->
         <service

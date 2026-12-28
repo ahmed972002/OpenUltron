@@ -7,7 +7,7 @@ import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, load
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, replyIn, replyLanguage } from '../lib/language';
 import type { VoicePreset } from '../lib/voices';
-import type { UiLang } from '../lib/i18n';
+import { tr, type UiLang } from '../lib/i18n';
 import { personaPrompt, type PersonaId } from '../lib/persona';
 import { themeOf } from '../lib/themes';
 import { speakReply, stopSpoken } from '../lib/geminiTts';
@@ -35,7 +35,9 @@ import { parseCommand, runCommand } from '../lib/commands';
 import { routineCommand } from '../lib/routines';
 import { fly, pilotState, whenPilotReady } from '../lib/pilot';
 import { lessons, parseTask, runTask } from '../lib/teach';
-import { facts, HANDS_NOTE, HANDS_SAID, memoryCommand, memoryNote, recitesHands } from '../lib/skills';
+import { facts, HANDS_NOTE, HANDS_SAID, memoryCommand, memoryNote, recitesHands, seedMemory } from '../lib/skills';
+import { calendarNote, calendarTurn, upcomingEvents, reminderTurn } from '../lib/calendar';
+import { bump } from '../lib/quota';
 import { PhoneVision } from '../components/PhoneVision';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
 import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type BrainErrorDetail, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
@@ -157,6 +159,13 @@ function wakeWord(name: string): RegExp {
   if (own && !heard.includes(own)) heard.push(own);
   return new RegExp(`\\b(${heard.join('|')})\\b`, 'i');
 }
+
+const CONFIRM_CSS = `
+.cf-scrim{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;padding:16px;background:rgba(0,0,0,.58)}
+.cf-sheet{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;padding:22px;border:1px solid var(--edge);border-radius:24px;background:#1d0b0b;color:var(--text)}
+.cf-sheet h2{margin:0;font:500 20px/1.3 "Geist Variable",sans-serif}
+.cf-sheet p{margin:0;font-size:16px;line-height:1.45;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+`;
 
 const LOCAL_MODEL = 'qwen3.5:2b';
 const ONSET_MS = 120;
@@ -374,6 +383,19 @@ export function UltronPage() {
   camRef.current = cam;
   const [scan, setScan] = useState(false); // reading the PC's link code
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // Anything that spends, sends or acts in another app is shown first, in his words, and waits.
+  const [confirmAsk, setConfirmAsk] = useState<{ title: string; body: string; ok: string } | null>(null);
+  const confirmAnswer = useRef<((yes: boolean) => void) | null>(null);
+  const askConfirm = (title: string, body: string, ok: string): Promise<boolean> =>
+    new Promise((resolve) => {
+      confirmAnswer.current = resolve;
+      setConfirmAsk({ title, body, ok });
+    });
+  const answerConfirm = (yes: boolean): void => {
+    confirmAnswer.current?.(yes);
+    confirmAnswer.current = null;
+    setConfirmAsk(null);
+  };
   // Phone: something covers the whole screen, so the orb or humanoid behind it stops drawing (GPU, battery).
   const covered = onPhone() && (vision || scan || showSettings || !!setup);
   const coveredRef = useRef(covered);
@@ -1129,11 +1151,21 @@ export function UltronPage() {
       const newLook = onPhone() && !task ? lookCommand(text) : null;
       if (newLook) setLook(newLook);
       const routine = onPhone() && !task && !newLook ? await routineCommand(text, () => runId === runIdRef.current) : null;
-      const command = onPhone() && !task && !newLook && !routine ? parseCommand(text, isSynced()) : null;
+      // His calendar, and reminders that ring with the app closed: understood here, no AI needed.
+      const arabicUi = s.ui === 'ar';
+      const timed =
+        onPhone() && !task && !newLook && !routine
+          ? (await reminderTurn(text, arabicUi)) ?? (await calendarTurn(text, arabicUi))
+          : null;
+      const command = onPhone() && !task && !newLook && !routine && !timed ? parseCommand(text, isSynced()) : null;
       const did =
-        (task && (await runTask(task, known, abort.signal))) ||
+        (task &&
+          ((task.do !== 'replay' || (await askConfirm(tr(s.ui, 'Do this on your phone?'), task.name, tr(s.ui, 'Do it'))))
+            ? await runTask(task, known, abort.signal)
+            : tr(s.ui, 'Cancelled.'))) ||
         (newLook && LOOK_SAID[newLook]) ||
         routine ||
+        timed ||
         (onPhone() && !isSynced() && memoryCommand(text)) ||
         (command && (await runCommand(command)));
       if (runId !== runIdRef.current) return;
@@ -1146,6 +1178,14 @@ export function UltronPage() {
         return resume();
       }
       if (onPhone() && flyingRef.current) {
+        // Pilot taps inside his own apps: he sees the exact request, and nothing moves until he says yes.
+        const confirmed = await askConfirm(tr(s.ui, 'Pilot will do this in your apps'), text, tr(s.ui, 'Do it'));
+        if (!confirmed) {
+          if (runId !== runIdRef.current) return;
+          say({ role: 'ultron', text: tr(s.ui, 'Cancelled.') });
+          abortRef.current = null;
+          return resume();
+        }
         const said = await fly(text, loadLink(), abort.signal);
         if (runId !== runIdRef.current) return;
         say({ role: 'ultron', text: said });
@@ -1177,7 +1217,8 @@ export function UltronPage() {
         { role: 'assistant', content: `I am ${assistantName(s)}, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
-      const looked = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (await facts(text, abort.signal)) : '';
+      const calNote = onPhone() && !isSynced() ? calendarNote(await upcomingEvents(7, 6), Date.now(), s.ui === 'ar') : '';
+      const looked = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + calNote + (await facts(text, abort.signal)) : '';
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + looked + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
@@ -1364,6 +1405,8 @@ export function UltronPage() {
       const reasons: string[] = [];
       for (const route of alone) {
         setLocal(route.name === 'Gemma');
+        // The tally in Settings, Free usage: only the turns Google actually served.
+        if (/google/i.test(route.name)) bump('text');
         try {
           // Gemma gets the short rules and no worked example: every word costs it time.
           const asked = route.name === 'Gemma' ? [{ role: 'system', content: systemPrompt(s, true) + looked + language }, ...historyRef.current.slice(-HISTORY_LIMIT)] : messages;
@@ -1689,6 +1732,16 @@ export function UltronPage() {
   }, [actions, draft, navigate, onCore, showSettings, shutdown, toolsOpen]);
 
   useEffect(() => () => shutdown(), [shutdown]);
+  // The first facts it is given about him, once: his name, his sister, his work, what he likes.
+  // They are his to correct or delete on the Memory page.
+  useEffect(() => {
+    seedMemory([
+      'My name is Ahmed Shareef (أحمد شريف)',
+      'My sister is called Ehdaa (إهداء)',
+      'I work as a nurse at Al Ahram Specialized Hospital in Giza',
+      'I love children and paediatrics',
+    ]);
+  }, []);
   // The setup's sentences start with "Ultron": don't answer them.
   useEffect(() => {
     if (tour !== null) {
@@ -1973,6 +2026,18 @@ export function UltronPage() {
         <div className="jv-by">Modified &amp; designed by Mr Ahmed White</div>
         <div className="jv-base">Based on OpenUltron by Nitish</div>
       </div>
+
+      {confirmAsk && (
+        <div className="cf-scrim" role="alertdialog" aria-modal="true" aria-labelledby="cf-title">
+          <style>{CONFIRM_CSS}</style>
+          <div className="cf-sheet">
+            <h2 id="cf-title">{confirmAsk.title}</h2>
+            <p>{confirmAsk.body}</p>
+            <button className="jv-reset jv-go" onClick={() => answerConfirm(true)}>{confirmAsk.ok}</button>
+            <button className="jv-reset" autoFocus onClick={() => answerConfirm(false)}>{tr(settings.ui, 'Cancel')}</button>
+          </div>
+        </div>
+      )}
 
       {onPhone() ? (
         <PhoneHud

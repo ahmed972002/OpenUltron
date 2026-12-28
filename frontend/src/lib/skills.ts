@@ -50,6 +50,21 @@ export function memoryCommand(said: string): string | null {
   return null;
 }
 
+/** What it keeps on this phone, for the Memory page in Settings. */
+export const readMemory = (): string[] => load();
+
+/** Written from the Memory page: the list is the whole truth, in his order. */
+export const writeMemory = (items: string[]): void => save(items.filter((x) => x.trim()).map((x) => x.trim()).slice(-50));
+
+/** The first facts it is given, once: what he told it about himself, which he can then correct or delete. */
+const SEEDED = 'ultron.memory.seeded';
+export const seedMemory = (facts: string[]): void => {
+  if (localStorage.getItem(SEEDED)) return;
+  localStorage.setItem(SEEDED, '1');
+  if (load().length) return;
+  save(facts.slice(0, 50));
+};
+
 /** For the AI's rules: what you asked it to remember. */
 /** The phone's chat has no hands: without this the AI said it took a picture that nobody took.
  *  Not for a question about a camera picture: the AI then says it can't see it. */

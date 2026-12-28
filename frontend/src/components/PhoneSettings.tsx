@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowLeft, AudioLines, ChevronRight, CircleHelp, ExternalLink, Heart, KeyRound, MessageSquareText, Monitor, Palette, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, AudioLines, Bell, Brain, ChevronRight, CircleHelp, ExternalLink, Gauge, Heart, KeyRound, MessageSquareText, Monitor, Palette, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { cloudNames, errorText, openKeyPage } from '../lib/brain';
 import type { PhoneLink } from '../lib/phone';
 import { NOTES, type Notes } from '../lib/releaseNotes';
@@ -12,12 +12,13 @@ import { rtl, tr, UI_LANGS } from '../lib/i18n';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
+import { MemoryPage, PrivacyPage, RemindersPage, UsagePage } from './PhoneData';
 
 /**
  * Settings on the phone, laid out like Android's own: a short menu with the current value under
  * each name, every topic on its own page, and "About and help" last. The PC keeps its drawer.
  */
-export type SettingsPage = 'menu' | 'ai' | 'gemma' | 'other' | 'pc' | 'voice' | 'talk' | 'look' | 'support' | 'about' | 'help' | 'notes';
+export type SettingsPage = 'menu' | 'ai' | 'gemma' | 'other' | 'pc' | 'voice' | 'talk' | 'look' | 'support' | 'about' | 'help' | 'notes' | 'memory' | 'reminders' | 'usage' | 'privacy';
 const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { gemma: 'ai', other: 'ai', help: 'about', notes: 'about' };
 /** Where "back" goes; null closes Settings. */
 export const pageBefore = (page: SettingsPage): SettingsPage | null => (page === 'menu' ? null : PARENT[page] ?? 'menu');
@@ -35,6 +36,10 @@ const TITLES: Record<SettingsPage, string> = {
   about: 'About and help',
   help: 'What you can say',
   notes: 'What’s new',
+  memory: 'Memory',
+  reminders: 'Reminders',
+  usage: 'Free usage',
+  privacy: 'What leaves your phone',
 };
 const LANGS: Record<Settings['lang'], string> = {
   'en-IN': 'English (India)',
@@ -122,6 +127,12 @@ export function PhoneSettings(p: Props) {
               <Row icon={AudioLines} name={t('Voice and language')} now={`${t(voiceName)}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
               <Row icon={MessageSquareText} name={t('Conversation')} now={`${t(s.replyStyle === 'short' ? 'Short' : 'Detailed')} ${t('replies')}${s.callMe ? `, ${t(`calls you ${s.callMe}`)}` : ''}`} onClick={() => go('talk')} />
               <Row icon={Palette} name={t('Look and theme')} now={`${t(LOOKS.find(([l]) => l === lookOf(s))?.[1] ?? '')}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+            </Card>
+            <Card>
+              <Row icon={Brain} name={t('Memory')} now={t('What it knows about you, on this phone')} onClick={() => go('memory')} />
+              <Row icon={Bell} name={t('Reminders')} now={t('Ring even when the app is closed')} onClick={() => go('reminders')} />
+              <Row icon={Gauge} name={t('Free usage')} now={t('How much of the free AI you have used today')} onClick={() => go('usage')} />
+              <Row icon={ShieldCheck} name={t('What leaves your phone')} now={t('Every place your words go, in plain words')} onClick={() => go('privacy')} />
             </Card>
             <Card>
               <Row icon={Heart} name={t('Support Ultron')} now={p.supporter ? `Thank you, ${p.supporter.who}` : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
@@ -294,6 +305,11 @@ export function PhoneSettings(p: Props) {
             </fieldset>
           </>
         )}
+
+        {page === 'memory' && <MemoryPage arabic={s.ui === 'ar'} t={t} />}
+        {page === 'reminders' && <RemindersPage arabic={s.ui === 'ar'} t={t} />}
+        {page === 'usage' && <UsagePage arabic={s.ui === 'ar'} t={t} />}
+        {page === 'privacy' && <PrivacyPage arabic={s.ui === 'ar'} t={t} />}
 
         {page === 'support' && <Support supporter={p.supporter} onKey={p.onKey} onSupport={p.onSupport} />}
 

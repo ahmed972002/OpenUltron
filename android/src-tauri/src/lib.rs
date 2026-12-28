@@ -59,6 +59,28 @@ fn update<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
+/// What is coming up in his own calendar (CalendarPlugin.kt): read only, and only with his yes.
+fn calendar<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("ultroncalendar")
+        .setup(|_app, _api| {
+            #[cfg(target_os = "android")]
+            _api.register_android_plugin("com.ultron.phone", "CalendarPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
+/// Reminders that ring while the app is closed (RemindPlugin.kt).
+fn remind<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("ultronremind")
+        .setup(|_app, _api| {
+            #[cfg(target_os = "android")]
+            _api.register_android_plugin("com.ultron.phone", "RemindPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -67,6 +89,8 @@ pub fn run() {
         .plugin(pilot())
         .plugin(command())
         .plugin(update())
+        .plugin(calendar())
+        .plugin(remind())
         .run(tauri::generate_context!())
         .expect("error while running Ultron");
 }
