@@ -6,6 +6,7 @@ import { NOTES, type Notes } from '../lib/releaseNotes';
 import type { License } from '../lib/license';
 import type { Settings } from '../pages/UltronPage';
 import { VOICES, VOICE_LIST } from '../lib/voices';
+import { rtl, tr, UI_LANGS } from '../lib/i18n';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
@@ -97,30 +98,31 @@ export function PhoneSettings(p: Props) {
   const found = p.updates.update?.version;
   const male = s.kokoroVoice[1] === 'm';
   const name = s.name.trim() || 'Ultron'; // what he calls it
+  const t = (x: string) => tr(s.ui, x);
   const voiceName = !p.linked || s.engine !== 'browser' ? (male ? 'Male' : 'Female') : 'Phone voice';
 
   return (
-    <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title">
+    <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title" dir={rtl(s.ui) ? 'rtl' : undefined}>
       <style>{SETUP_CSS + CSS}</style>
       <header className="ps-head">
-        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={page === 'menu' ? 'Close settings' : 'Back'}><ArrowLeft size={24} /></button>
-        <h2 id="ps-title" ref={title} tabIndex={-1}>{TITLES[page]}</h2>
+        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={t(page === 'menu' ? 'Close settings' : 'Back')}><ArrowLeft size={24} /></button>
+        <h2 id="ps-title" ref={title} tabIndex={-1}>{t(TITLES[page])}</h2>
       </header>
       <div className="ps-page" key={page}>
         {page === 'menu' && (
           <>
             <Card>
-              <Row icon={KeyRound} name="AI and keys" now={clouds.join(', ') || (gemma?.state === 'ready' ? 'Gemma on this phone' : 'Add a free key')} onClick={() => go('ai')} />
-              <Row icon={Monitor} name="Your PC" now={link.standalone ? 'Not used' : p.linked ? 'Linked' : link.address && link.key ? 'Not answering' : 'Not linked yet'} onClick={() => go('pc')} />
+              <Row icon={KeyRound} name={t('AI and keys')} now={clouds.join(', ') || t(gemma?.state === 'ready' ? 'Gemma on this phone' : 'Add a free key')} onClick={() => go('ai')} />
+              <Row icon={Monitor} name={t('Your PC')} now={t(link.standalone ? 'Not used' : p.linked ? 'Linked' : link.address && link.key ? 'Not answering' : 'Not linked yet')} onClick={() => go('pc')} />
             </Card>
             <Card>
-              <Row icon={AudioLines} name="Voice and language" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
-              <Row icon={MessageSquareText} name="Conversation" now={`${s.replyStyle === 'short' ? 'Short' : 'Detailed'} replies${s.callMe ? `, calls you ${s.callMe}` : ''}`} onClick={() => go('talk')} />
-              <Row icon={Palette} name="Look and theme" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+              <Row icon={AudioLines} name={t('Voice and language')} now={`${t(voiceName)}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
+              <Row icon={MessageSquareText} name={t('Conversation')} now={`${t(s.replyStyle === 'short' ? 'Short' : 'Detailed')} ${t('replies')}${s.callMe ? `, ${t(`calls you ${s.callMe}`)}` : ''}`} onClick={() => go('talk')} />
+              <Row icon={Palette} name={t('Look and theme')} now={`${t(LOOKS.find(([l]) => l === lookOf(s))?.[1] ?? '')}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
             </Card>
             <Card>
-              <Row icon={Heart} name="Support Ultron" now={p.supporter ? `Thank you, ${p.supporter.who}` : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
-              <Row icon={CircleHelp} name="About and help" now={found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
+              <Row icon={Heart} name={t('Support Ultron')} now={p.supporter ? `Thank you, ${p.supporter.who}` : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
+              <Row icon={CircleHelp} name={t('About and help')} now={found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
             </Card>
           </>
         )}
@@ -129,8 +131,8 @@ export function PhoneSettings(p: Props) {
           <>
             <div className="pu ps-pu"><KeyStep link={link} onSave={p.onSave} /></div>
             <Card>
-              <Row name="Gemma on this phone" now={gemma?.state === 'ready' ? 'Ready, works without internet' : 'Private and free, no key. 2.5 GB'} onClick={() => go('gemma')} />
-              <Row name="Another AI" now={link.cloudKey ? 'Key added' : 'Any service with an OpenAI-style address'} onClick={() => go('other')} />
+              <Row name={t('Gemma on this phone')} now={gemma?.state === 'ready' ? 'Ready, works without internet' : 'Private and free, no key. 2.5 GB'} onClick={() => go('gemma')} />
+              <Row name={t('Another AI')} now={link.cloudKey ? 'Key added' : 'Any service with an OpenAI-style address'} onClick={() => go('other')} />
             </Card>
           </>
         )}
@@ -154,15 +156,16 @@ export function PhoneSettings(p: Props) {
 
         {page === 'voice' && (
           <>
+            <Pick name={t('App language')} now={s.ui} from={UI_LANGS} onPick={(v) => update({ ui: v })} />
             <label>
-              Language you speak
+              {t('Language you speak')}
               <select value={s.lang} onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}>
                 {(Object.keys(LANGS) as Settings['lang'][]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
               </select>
             </label>
             {p.linked && (
               <label>
-                Voice engine
+                {t('Voice engine')}
                 <select value={s.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
                   <option value="ultron">Ultron (deep, metallic)</option>
                   <option value="browser">Phone voice (instant)</option>
@@ -171,7 +174,7 @@ export function PhoneSettings(p: Props) {
               </label>
             )}
             <Pick
-              name="Voice character"
+              name={t('Voice character')}
               now={s.voice}
               from={VOICE_LIST}
               onPick={(v) => update({ voice: v, pitch: VOICES[v].pitch, rate: VOICES[v].rate, kokoroVoice: VOICES[v].male ? 'bm_george' : 'bf_emma' })}
@@ -181,7 +184,7 @@ export function PhoneSettings(p: Props) {
               <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
             ) : s.engine === 'browser' ? (
               <label>
-                Voice
+                {t('Voice')}
                 <select value={s.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
                   <option value="">Auto (best British voice)</option>
                   {p.phoneVoices.filter((v) => /^en/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
@@ -189,40 +192,40 @@ export function PhoneSettings(p: Props) {
               </label>
             ) : (
               <label>
-                Voice
+                {t('Voice')}
                 <select value={s.kokoroVoice} onChange={(e) => update({ kokoroVoice: e.target.value })}>
                   {p.pcVoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
             )}
             <label>
-              <span>Pitch <output>{s.pitch > 0 ? s.pitch.toFixed(2) : 'auto'}</output></span>
+              <span>{t('Pitch')} <output>{s.pitch > 0 ? s.pitch.toFixed(2) : 'auto'}</output></span>
               <input type="range" min="0.5" max="1.5" step="0.05" value={s.pitch > 0 ? s.pitch : 1} onChange={(e) => update({ pitch: Number(e.target.value) })} />
             </label>
             <label>
-              <span>Speaking speed <output>{s.rate.toFixed(2)}×</output></span>
+              <span>{t('Speaking speed')} <output>{s.rate.toFixed(2)}×</output></span>
               <input type="range" min="0.7" max="1.5" step="0.05" value={s.rate} onChange={(e) => update({ rate: Number(e.target.value) })} />
             </label>
             <Card>
-              <Switch name={`Say “${name}” to start`} now="Follow-ups within 30 seconds don’t need it" on={s.wakeWord} onFlip={(on) => update({ wakeWord: on })} />
+              <Switch name={t(`Say “${name}” to start`)} now="Follow-ups within 30 seconds don’t need it" on={s.wakeWord} onFlip={(on) => update({ wakeWord: on })} />
             </Card>
           </>
         )}
 
         {page === 'talk' && (
           <>
-            <Pick name="Replies" now={s.replyStyle} from={[['short', 'Short'], ['detailed', 'Detailed']]} onPick={(v) => update({ replyStyle: v })} />
+            <Pick name={t('Replies')} now={s.replyStyle} from={[['short', t('Short')], ['detailed', t('Detailed')]]} onPick={(v) => update({ replyStyle: v })} />
             <label>
-              Its name
+              {t('Its name')}
               <input value={s.name} onChange={(e) => update({ name: e.target.value })} placeholder="Ultron" />
               <small>Shown at the top, and the name it answers to and calls itself.</small>
             </label>
             <label>
-              {name} calls you
+              {t(`${name} calls you`)}
               <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
             </label>
             <label>
-              Who made it, when someone asks
+              {t('Who made it, when someone asks')}
               <input value={s.creator} onChange={(e) => update({ creator: e.target.value })} placeholder="Your name" />
               <small>Stays on this phone.</small>
             </label>
@@ -237,11 +240,11 @@ export function PhoneSettings(p: Props) {
         {page === 'look' && (
           <>
             <fieldset>
-              <legend>Your default look</legend>
+              <legend>{t('Your default look')}</legend>
               <Card>
                 {LOOKS.map(([l, name, about]) => (
                   <label key={l} className="ps-row">
-                    <span><b>{name}</b><small>{about}</small></span>
+                    <span><b>{t(name)}</b><small>{t(about)}</small></span>
                     <input type="radio" name="look" checked={lookOf(s) === l} onChange={() => p.onLook(l === 'humanoid' ? 'humanoid' : 'orb', l === 'humanoid' ? s.orb : l)} />
                   </label>
                 ))}
@@ -249,7 +252,7 @@ export function PhoneSettings(p: Props) {
             </fieldset>
             <p className="jv-hint">{name} opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.</p>
             <fieldset>
-              <legend>Colour <output>{p.accents[s.accent].label}</output></legend>
+              <legend>{t('Colour')} <output>{p.accents[s.accent].label}</output></legend>
               <div className="jv-swatches">
                 {(Object.keys(p.accents) as Settings['accent'][]).map((k) => (
                   <button key={k} className={s.accent === k ? 'on' : ''} style={{ '--sw': p.accents[k].c } as CSSProperties} onClick={() => update({ accent: k })} aria-label={p.accents[k].label} aria-pressed={s.accent === k} />
@@ -265,8 +268,8 @@ export function PhoneSettings(p: Props) {
           <>
             <UpdateRow s={p.updates} />
             <Card>
-              <Row name="What’s new" now="What changed in each version" onClick={() => go('notes')} />
-              <Row name="What you can say" now="Examples for everything Ultron does" onClick={() => go('help')} />
+              <Row name={t('What’s new')} now="What changed in each version" onClick={() => go('notes')} />
+              <Row name={t('What you can say')} now="Examples for everything Ultron does" onClick={() => go('help')} />
             </Card>
             <Links from={[['problem', 'Report a problem', 'Opens GitHub. Never post your AI keys'], ['privacy', 'Privacy', 'What leaves your phone, and where it goes'], ['star', 'Source code', 'Open source, by Nitish and contributors']]} />
             <h3>Credits</h3>

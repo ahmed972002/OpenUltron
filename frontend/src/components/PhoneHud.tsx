@@ -5,6 +5,7 @@ import { ArrowUp, Camera, Crosshair, GraduationCap, MessageSquareText, Mic, Orbi
 import { openKeyPage } from '../lib/brain';
 import { allowPilot } from '../lib/pilot';
 import { lessons, unlearn, type Lesson } from '../lib/teach';
+import { rtl, tr, type UiLang } from '../lib/i18n';
 
 /**
  * The phone's face: one living core, one line of large text, one glass dock in thumb
@@ -43,7 +44,7 @@ function Lessons({ onRun }: { onRun: (name: string) => void }) {
   if (!list.length) return null;
   return (
     <div className="ph-lessons">
-      <h3>Tasks you taught me</h3>
+      <h3>{tr(p.ui, 'Tasks you taught me')}</h3>
       {list.map((l) => (
         <details key={l.name}>
           <summary>{l.name}</summary>
@@ -66,6 +67,7 @@ export function PhoneHud(p: {
   heard: string;
   callMe: string;
   name: string; // what he calls it: the header, the prompt, its own voice
+  ui: UiLang; // the language of the phone's own screens
   look: 'orb' | 'humanoid';
   waking: boolean; // the humanoid is loading
   update: boolean; // a new version is out: a dot on Settings
@@ -88,6 +90,7 @@ export function PhoneHud(p: {
   onAsk: (s: string) => void;
 }) {
   const { phase, log } = p;
+  const t = (x: string) => tr(p.ui, x);
   const chatRef = useRef<HTMLDivElement>(null);
   const [talked, setTalked] = useState(false); // since opening: old history isn't a headline
   useEffect(() => {
@@ -117,14 +120,14 @@ export function PhoneHud(p: {
   };
 
   return (
-    <div className={`ph ${p.vision ? 'ph-seeing' : ''}`}>
+    <div className={`ph ${p.vision ? 'ph-seeing' : ''}`} dir={rtl(p.ui) ? 'rtl' : undefined}>
       <style>{CSS}</style>
       <div className="ph-aura" aria-hidden />
 
       <header className="ph-top">
         <div className="ph-id">
           <b>{p.name.toUpperCase()}</b>
-          <span className={p.linked ? 'on' : ''}>{p.linked ? 'Linked to your PC' : 'Standalone'}</span>
+          <span className={p.linked ? 'on' : ''}>{t(p.linked ? 'Linked to your PC' : 'Standalone')}</span>
         </div>
         <button className="ph-ico" onClick={p.onLook} aria-label={p.look === 'orb' ? 'Show the humanoid' : 'Show the orb'}>
           {p.look === 'orb' ? <PersonStanding size={22} /> : <Orbit size={22} />}
@@ -147,7 +150,7 @@ export function PhoneHud(p: {
 
       {(head || note) && (
         <section className="ph-say" aria-live="polite">
-          <p className="ph-state">{state}</p>
+          <p className="ph-state">{t(state)}</p>
           {head && <p className={`ph-head ph-${size} ${waiting ? 'ph-wait' : ''}`}>{head}</p>}
           {note && <p className="ph-note" role="status">{note}</p>}
         </section>
@@ -155,10 +158,10 @@ export function PhoneHud(p: {
 
       {!talked && !p.vision && (
         <div className="ph-ideas">
-          <button onClick={p.onVision}><Camera size={16} aria-hidden /> Ask about what you see</button>
-          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> Pilot: I use your phone for you</button>
-          <button onClick={() => (p.onDraft(TEACH), document.getElementById('ph-input')?.focus())}><GraduationCap size={16} aria-hidden /> Teach me a task</button>
-          {IDEAS.map((i) => <button key={i} onClick={() => p.onAsk(i)}>{i}</button>)}
+          <button onClick={p.onVision}><Camera size={16} aria-hidden /> {t('Ask about what you see')}</button>
+          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> {t('Pilot: I use your phone for you')}</button>
+          <button onClick={() => (p.onDraft(TEACH), document.getElementById('ph-input')?.focus())}><GraduationCap size={16} aria-hidden /> {t('Teach me a task')}</button>
+          {IDEAS.map((i) => <button key={i} onClick={() => p.onAsk(i)}>{t(i)}</button>)}
         </div>
       )}
 
@@ -170,7 +173,7 @@ export function PhoneHud(p: {
           <Crosshair size={22} />
         </button>
         <label className="sr-only" htmlFor="ph-input">Message {p.name}</label>
-        <input id="ph-input" value={p.draft} onChange={(e) => p.onDraft(e.target.value)} placeholder={p.pilot ? 'What should I do?' : p.vision ? 'Ask about this' : `Ask ${p.name}`} autoComplete="off" enterKeyHint="send" />
+        <input id="ph-input" value={p.draft} onChange={(e) => p.onDraft(e.target.value)} placeholder={t(p.pilot ? 'What should I do?' : p.vision ? 'Ask about this' : `Ask ${p.name}`)} autoComplete="off" enterKeyHint="send" />
         {typed ? (
           <button type="submit" className="ph-go" aria-label="Send"><ArrowUp size={24} /></button>
         ) : (
@@ -185,9 +188,9 @@ export function PhoneHud(p: {
           <section className="ph-sheet" role="dialog" aria-label="Chat and activity" onClick={(e) => e.stopPropagation()}>
             <header>
               <div className="ph-tabs" role="tablist">
-                {(['chat', 'activity', 'pc'] as const).map((t) => (
-                  <button key={t} role="tab" aria-selected={p.sheet === t} onClick={() => p.onSheet(t)}>
-                    {{ chat: 'Chat', activity: 'Activity', pc: 'My PC' }[t]}
+                {(['chat', 'activity', 'pc'] as const).map((tab) => (
+                  <button key={tab} role="tab" aria-selected={p.sheet === tab} onClick={() => p.onSheet(tab)}>
+                    {t({ chat: 'Chat', activity: 'Activity', pc: 'My PC' }[tab])}
                   </button>
                 ))}
               </div>
@@ -198,7 +201,7 @@ export function PhoneHud(p: {
                 (log.length ? (
                   log.map((l, i) => <p key={i} className={`ph-msg ph-${l.role}`}>{l.text || '···'}</p>)
                 ) : (
-                  <p className="ph-empty">Your chats with {p.name} show up here.</p>
+                  <p className="ph-empty">{t(`Your chats with ${p.name} show up here.`)}</p>
                 ))}
               {p.sheet === 'activity' && p.activity}
               {p.sheet === 'pc' && p.pc}

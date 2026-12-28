@@ -7,6 +7,7 @@ import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, load
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, replyIn, replyLanguage } from '../lib/language';
 import type { VoicePreset } from '../lib/voices';
+import type { UiLang } from '../lib/i18n';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -92,7 +93,7 @@ export type Settings = {
   model: 'ultron-free' | 'qwen3.5:2b';
   replyStyle: 'short' | 'detailed';
   name: string; // what it is called: the header, its voice of itself, the prompt
-  ui: 'en' | 'ar'; // the language of the phone's own screens
+  ui: UiLang; // the language of the phone's own screens
   voice: VoicePreset; // which character it sounds like
   pitch: number; // 0 = the phone's own for that voice
   callMe: string;
@@ -1883,6 +1884,7 @@ export function UltronPage() {
           heard={heardLive}
           callMe={settings.callMe}
           name={assistantName(settings)}
+          ui={settings.ui}
           look={look}
           vision={vision}
           pilot={flying}
