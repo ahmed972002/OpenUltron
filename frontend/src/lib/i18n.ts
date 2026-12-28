@@ -76,6 +76,9 @@ const AR: Record<string, string> = {
   'No character: neutral and helpful': 'من غير طبع: محايد وبيساعد',
   // listening
   'Listening, tap the core to stop': 'بسمعك، دوس على الدايرة عشان توقف',
+  'Speak first when I open it': 'يتكلم هو الأول لما أفتحه',
+  'A short spoken hello with the time and date, at most every few hours':
+    'سلام قصير بالصوت بالساعة والتاريخ، كل كام ساعة على الأكثر',
   'Keep listening after it answers': 'يسمع تاني بعد ما يرد',
   'Like a phone call: talk again without tapping': 'زي مكالمة: اتكلم تاني من غير ما تدوس',
   'Stop listening after': 'يقفل السماع بعد',

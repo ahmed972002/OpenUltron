@@ -221,6 +221,12 @@ export function PhoneSettings(p: Props) {
             <p className="jv-hint">{t(PERSONAS[s.persona].about)}</p>
             <Card>
               <Switch
+                name={t('Speak first when I open it')}
+                now={t('A short spoken hello with the time and date, at most every few hours')}
+                on={s.speakFirst}
+                onFlip={(on) => update({ speakFirst: on })}
+              />
+              <Switch
                 name={t('Keep listening after it answers')}
                 now={t('Like a phone call: talk again without tapping')}
                 on={s.continuous}

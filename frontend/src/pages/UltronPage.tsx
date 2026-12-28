@@ -9,6 +9,7 @@ import { isHindi, replyIn, replyLanguage } from '../lib/language';
 import type { VoicePreset } from '../lib/voices';
 import type { UiLang } from '../lib/i18n';
 import { personaPrompt, type PersonaId } from '../lib/persona';
+import { BRIEF_GAP_MS, BRIEF_KEY, briefing } from '../lib/briefing';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -95,6 +96,7 @@ export type Settings = {
   replyStyle: 'short' | 'detailed';
   persona: PersonaId; // how it behaves: JARVIS, Ultron, FRIDAY, or plain
   personaNote: string; // his own words on how it should behave, in every language
+  speakFirst: boolean; // phone: a short spoken hello when he opens the app
   continuous: boolean; // phone: after an answer it listens again, so he can just keep talking
   listenFor: number; // minutes of quiet before the mic closes itself (0 = until he stops it)
   name: string; // what it is called: the header, its voice of itself, the prompt
@@ -124,6 +126,7 @@ const DEFAULTS: Settings = {
   replyStyle: 'short',
   persona: 'jarvis',
   personaNote: '',
+  speakFirst: true,
   continuous: true,
   listenFor: 3,
   name: 'Ultron',
@@ -1686,6 +1689,38 @@ export function UltronPage() {
       stopMic();
     }
   }, [tour, interrupt, stopMic]);
+
+  // It speaks first: a short hello when the phone opens, with the time and the date.
+  // Nothing here needs a new permission: it is the clock and his own settings, so it
+  // never claims to know about a meeting or a message it has not read.
+  const briefedRef = useRef(false);
+  useEffect(() => {
+    if (!onPhone() || briefedRef.current || !settings.speakFirst) return;
+    if (tour !== null || setup || showSettings || scan) return;
+    if (Date.now() - Number(localStorage.getItem(BRIEF_KEY) || 0) < BRIEF_GAP_MS) return;
+    briefedRef.current = true;
+    localStorage.setItem(BRIEF_KEY, String(Date.now()));
+    const s = settingsRef.current;
+    const text = briefing(assistantName(s), s.callMe, s.ui === 'ar' || s.lang === 'ar-EG');
+    const runId = ++runIdRef.current;
+    const speak = (tries: number) => {
+      if (runId !== runIdRef.current) return;
+      say({ role: 'ultron', text });
+      go('speaking');
+      void speakNative(text, s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).then(
+        () => {
+          if (runId === runIdRef.current) go('idle');
+        },
+        () => {
+          // Android's text-to-speech can still be starting after a cold start: try again, then let it go.
+          if (tries > 0) window.setTimeout(() => speak(tries - 1), 800);
+          else if (runId === runIdRef.current) go('idle');
+        },
+      );
+    };
+    const timer = window.setTimeout(() => speak(2), 900);
+    return () => window.clearTimeout(timer);
+  }, [go, say, scan, setup, settings.speakFirst, showSettings, tour]);
 
   // Hands-free mode: auto-start listening once per session (and after the tour closes),
   // without overriding an explicit manual mute/stop later in the same session.
