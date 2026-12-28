@@ -65,7 +65,6 @@ const AR: Record<string, string> = {
   'Neural orb': 'الكورة العصبية',
   'Web orb': 'كورة الشبكة',
   Humanoid: 'المجسّم',
-  'Add a free key': 'ضيف مفتاح مجاني',
   'Its name': 'اسمه',
   'Who made it, when someone asks': 'مين عمله، لو حد سأل',
   'Your default look': 'الشكل الافتراضي',
