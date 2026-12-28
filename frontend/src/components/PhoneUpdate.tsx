@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, X } from 'lucide-react';
 import { errorText } from '../lib/brain';
 import { onPhone } from '../lib/phone';
-import { checkIsDue, download, findUpdate, install, lastFound, later, mayAsk, phoneApp, type Update } from '../lib/update';
+import { checkIsDue, download, findUpdate, install, lastFound, later, mayAsk, phoneApp, SELF_UPDATES, type Update } from '../lib/update';
 
 type Step = 'none' | 'checking' | 'newest' | 'found' | 'loading' | 'ready' | 'failed';
 
@@ -24,6 +24,8 @@ export function useUpdate(free: boolean) {
     try {
       const phone = await phoneApp();
       setMine(phone.version);
+      // This fork never offers another build over his: only the version is read, for About.
+      if (!SELF_UPDATES) return;
       const u = byHand || checkIsDue() ? await findUpdate(phone) : lastFound(phone);
       setUpdate(u);
       const now = u ? (phone.ready.split('-')[0] === u.version ? 'ready' : 'found') : byHand ? 'newest' : 'none';

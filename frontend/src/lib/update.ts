@@ -10,6 +10,12 @@ export type Update = { version: string; url: string; sha256: string; mb: number;
 type Phone = { version: string; abis: string[]; ready: string };
 
 const RELEASES = 'https://api.github.com/repos/codeWithNitish01/OpenUltron/releases?per_page=30';
+/**
+ * Ahmed's build is made here, in this fork, and signed with this fork's key. Upstream's
+ * releases would either fail to install over it or replace it and lose his settings, so
+ * this build never looks for one: he installs the APK his own fork builds.
+ */
+export const SELF_UPDATES = false;
 const CHIP: Record<string, string> = { 'arm64-v8a': 'arm64', x86_64: 'x86_64' };
 const HOUR = 3600_000;
 
@@ -51,6 +57,7 @@ export const phoneApp = (): Promise<Phone> => invoke<Phone>('plugin:ultronupdate
 
 /** Asks GitHub. It sees your internet address and nothing else about you. */
 export async function findUpdate(phone: Phone): Promise<Update | null> {
+  if (!SELF_UPDATES) return null; // never offer another build over his own
   const r = await fetch(RELEASES, { signal: AbortSignal.timeout(15_000), headers: { Accept: 'application/vnd.github+json' } });
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
   const u = pick((await r.json()) as Release[], phone);

@@ -3,12 +3,14 @@ import type React from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
-import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
+import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, replyIn, replyLanguage } from '../lib/language';
 import type { VoicePreset } from '../lib/voices';
 import type { UiLang } from '../lib/i18n';
 import { personaPrompt, type PersonaId } from '../lib/persona';
+import { themeOf } from '../lib/themes';
+import { speakReply, stopSpoken } from '../lib/geminiTts';
 import { BRIEF_GAP_MS, BRIEF_KEY, briefing } from '../lib/briefing';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
@@ -1044,7 +1046,9 @@ export function UltronPage() {
         // Android's WebView has no speechSynthesis: the phone's own voice instead.
         if (onPhone()) {
           answeredRef.current = true;
-          return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).catch(() => undefined).then(resolve);
+          return void speakReply(text, { lang: hindi ? 'hi-IN' : s.lang, male: isMaleVoice(s.kokoroVoice), rate: s.rate, pitch: s.pitch, persona: s.persona, voice: s.voice })
+            .catch(() => undefined)
+            .then(resolve);
         }
         const u = new SpeechSynthesisUtterance(text);
         const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
@@ -1070,7 +1074,10 @@ export function UltronPage() {
     setLog((l) =>
       l.length && l[l.length - 1].role === 'ultron' && !l[l.length - 1].text ? l.slice(0, -1) : l,
     );
-    if (onPhone()) stopNative();
+    if (onPhone()) {
+      stopNative();
+      stopSpoken();
+    }
     else speechSynthesis.cancel();
     try {
       sourceRef.current?.stop();
@@ -1707,7 +1714,7 @@ export function UltronPage() {
       if (runId !== runIdRef.current) return;
       say({ role: 'ultron', text });
       go('speaking');
-      void speakNative(text, s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).then(
+      void speakReply(text, { lang: s.lang, male: isMaleVoice(s.kokoroVoice), rate: s.rate, pitch: s.pitch, persona: s.persona, voice: s.voice }).then(
         () => {
           if (runId === runIdRef.current) go('idle');
         },
@@ -1916,6 +1923,8 @@ export function UltronPage() {
 
   // ------------------------------------------------------------------- view
   const accent = ACCENTS[settings.accent].c;
+  // The character he picks brings its own colour and background, like the films.
+  const theme = themeOf(settings.persona);
   const listening = (!!streamRef.current || phoneEarsRef.current) && phase !== 'idle';
   const statusText = {
     idle: 'Standby',
@@ -1932,7 +1941,7 @@ export function UltronPage() {
   return (
     <div
       className={`jv ${onPhone() ? 'jv-phone' : ''} jv-${phase} jv-look-${shown} ${vision && !onPhone() && visionFloat === 'none' ? 'jv-vision-full' : ''} ${vision && visionFloat === 'app' ? 'jv-vision-mini' : ''}`}
-      style={{ '--acc': accent } as React.CSSProperties}
+      style={{ '--acc': accent, '--bg': theme.bg, '--warm': theme.warm, '--panel': theme.panel, '--text': theme.text, '--muted': theme.muted } as React.CSSProperties}
     >
       {vision && onPhone() && <PhoneVision cam={cam} onCam={setCam} onExit={() => setVision(false)} onAsk={ask} />}
       {vision && !onPhone() && (
@@ -1960,9 +1969,9 @@ export function UltronPage() {
       <div className="jv-grid" aria-hidden />
       {/* Credit on every launch and in every screen recording */}
       <div className="jv-splash" aria-hidden>
-        <div className="jv-brand">U·L·T·R·O·N</div>
-        <div className="jv-sub">Open Ultron · by Nitish</div>
-        <div className="jv-sub jv-url">{REPO}</div>
+        <div className="jv-brand">U·L·T·R·O·N<span className="jv-and">&amp; JARVIS</span></div>
+        <div className="jv-by">Modified &amp; designed by Mr Ahmed White</div>
+        <div className="jv-base">Based on OpenUltron by Nitish</div>
       </div>
 
       {onPhone() ? (
@@ -2934,7 +2943,7 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
 const CSS = `
 .jv{--bg:#070203;--panel:rgba(18,4,6,.42);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#ffe8e4;--muted:#c49a95;
   position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;color:var(--text);
-  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,#160405) 0%,var(--bg) 55%,#000 100%);
+  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,var(--bg)) 0%,var(--bg) 55%,#000 100%);
   font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .jv *{box-sizing:border-box}
 .jv-grid{position:absolute;inset:0;pointer-events:none;
@@ -2968,8 +2977,10 @@ const CSS = `
 .jv-support-cards .jv-reset+.jv-reset{margin-top:0}.jv-support-cards .jv-reset{height:auto;padding:8px 16px;white-space:nowrap;text-decoration:none;font-size:13px;margin-top:auto}
 .jv-pair code{user-select:all;word-break:break-all;color:var(--acc)}
 .jv-splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);pointer-events:none;animation:jv-splash 2.6s ease forwards}
-.jv-splash .jv-brand{font-size:34px}
-.jv-splash .jv-url{text-transform:none;letter-spacing:.1em}
+.jv-splash .jv-brand{font-size:34px;color:#ff2a1f;text-shadow:0 0 18px rgba(255,42,31,.55)}
+.jv-splash .jv-and{margin-left:.55em;color:#3ea8ff;letter-spacing:.3em;text-shadow:0 0 16px rgba(62,168,255,.6)}
+.jv-splash .jv-by{margin-top:12px;font:500 13px/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:var(--text);text-align:center;padding:0 24px}
+.jv-splash .jv-base{position:absolute;left:0;right:0;bottom:24px;text-align:center;font:400 10px/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:.09em;color:var(--muted);opacity:.6}
 @keyframes jv-splash{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.jv-splash{display:none}}
 .jv-top{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 24px}

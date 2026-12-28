@@ -16,9 +16,11 @@ export function replyLanguage(lang: string, brief = false): string {
   if (lang === 'hi-IN') return 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).';
   if (lang === 'ar-EG')
     return (
-      'Always reply in Egyptian Arabic (العامية المصرية) as people speak it in Egypt, whatever language the request is in. ' +
-      'Write it in Arabic script, not in Latin letters, and keep the names of apps and settings as they are. ' +
-      'Never answer in Modern Standard Arabic unless the question is about religion or a formal text.'
+      'Always reply in Egyptian Arabic (العامية المصرية) the way people in Egypt actually talk, whatever language the request is in. ' +
+      'Write it the way you would say it out loud to a friend, not the way a translator would turn an English sentence: ' +
+      'short sentences, Egyptian words (إيه، ازاي، عايز، خلي، دلوقتي، كمان، خلاص، مش، بتاع), and no stiff connectors like ثم أو لذلك أو بناءً على. ' +
+      'Arabic script, not Latin letters, and keep the names of apps and settings as they are. ' +
+      'Never answer in Modern Standard Arabic unless the question is about religion or a formal text, and never sound like a machine translation.'
     );
   if (brief) return 'Reply in English, or in Devanagari if the user speaks Hindi.';
   // Hindi in Latin letters ("haan sir") goes to the English voice and comes out mangled.

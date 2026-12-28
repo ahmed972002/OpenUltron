@@ -7,6 +7,7 @@ import type { License } from '../lib/license';
 import type { Settings } from '../pages/UltronPage';
 import { VOICES, VOICE_LIST } from '../lib/voices';
 import { PERSONAS, PERSONA_LIST } from '../lib/persona';
+import { THEMES } from '../lib/themes';
 import { rtl, tr, UI_LANGS } from '../lib/i18n';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
@@ -96,7 +97,7 @@ export function PhoneSettings(p: Props) {
   }, [page]);
 
   const clouds = cloudNames(link);
-  const version = p.updates.mine.split('-')[0];
+  const version = p.updates.mine; // 1.1.0-ahmed: his own build, so he can tell it from upstream's
   const found = p.updates.update?.version;
   const male = s.kokoroVoice[1] === 'm';
   const name = s.name.trim() || 'Ultron'; // what he calls it
@@ -181,7 +182,7 @@ export function PhoneSettings(p: Props) {
               from={VOICE_LIST}
               onPick={(v) => update({ voice: v, pitch: VOICES[v].pitch, rate: VOICES[v].rate, kokoroVoice: VOICES[v].male ? 'bm_george' : 'bf_emma' })}
             />
-            <p className="jv-hint">{VOICES[s.voice].about}. These are the phone’s own voices: pitch and speed are what make the character, so it is close, not the film’s.</p>
+            <p className="jv-hint">{t('The Google voice speaks when you add a Google key in AI and keys. Without one, the phone’s own voice reads it. Pitch and speed shape the phone voice.')}</p>
             {!p.linked ? (
               <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
             ) : s.engine === 'browser' ? (
@@ -217,7 +218,8 @@ export function PhoneSettings(p: Props) {
         {page === 'talk' && (
           <>
             <Pick name={t('Replies')} now={s.replyStyle} from={[['short', t('Short')], ['detailed', t('Detailed')]]} onPick={(v) => update({ replyStyle: v })} />
-            <Pick name={t('Character')} now={s.persona} from={PERSONA_LIST.map(([id, label]): [Settings['persona'], string] => [id, t(label)])} onPick={(v) => update({ persona: v })} />
+            {/* The character brings its colour with it, the way the films do: he can still change the colour after. */}
+            <Pick name={t('Character')} now={s.persona} from={PERSONA_LIST.map(([id, label]): [Settings['persona'], string] => [id, t(label)])} onPick={(v) => update({ persona: v, accent: THEMES[v].key })} />
             <p className="jv-hint">{t(PERSONAS[s.persona].about)}</p>
             <Card>
               <Switch
@@ -323,7 +325,7 @@ export function PhoneSettings(p: Props) {
           <>
             {NOTES.map((n) => (
               <section key={n.version} aria-labelledby={`v${n.version}`}>
-                <h3 id={`v${n.version}`}>Version {n.version}{n.version === version && <small>You have this one</small>}</h3>
+                <h3 id={`v${n.version}`}>Version {n.version}{n.version === version.split('-')[0] && <small>You have this one</small>}</h3>
                 <Card><Changes notes={n} /></Card>
               </section>
             ))}

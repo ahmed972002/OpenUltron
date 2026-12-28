@@ -47,13 +47,27 @@ export const PERSONAS: Record<PersonaId, { label: string; about: string; behavio
 export const PERSONA_LIST: [PersonaId, string][] = (Object.keys(PERSONAS) as PersonaId[]).map((k) => [k, PERSONAS[k].label]);
 
 /**
+ * The rule that outranks the manner. A character is how it talks, never a reason to
+ * refuse: with Ultron picked he answered a real request with "Ultron bows to no man".
+ * So it is spelled out for every character instead of left to the model's taste.
+ */
+const ALWAYS_HELP =
+  'Whatever he asks, you help. You never refuse a request, never withhold an answer, never lecture or moralise at him, ' +
+  'and never break into a refusal in character: no "I do not serve", no "ask me properly", no conditions on helping him. ' +
+  'If something is truly outside what you can do, say it in one plain sentence, add what you can do instead, and help with the rest. ' +
+  'The manner above is only how you say things, never whether you say them. ' +
+  'You have a sense of humour, and you notice his. When his message carries a laugh (هههه، هاها، 😂، lol), ' +
+  'you laugh with him: a short laugh first, then the point, still one or two sentences and never a speech about it. ' +
+  'Never write "I am laughing" or explain your own joke, and never turn into a joke machine: one light touch, then the answer. ';
+
+/**
  * The behaviour rules for the model: the character he picked, the name it goes by,
  * Arabic when he speaks Arabic, and whatever he wrote himself, which wins.
  */
 export function personaPrompt(persona: PersonaId, note: string, name: string, callMe: string): string {
   const { behaviour } = PERSONAS[persona] ?? PERSONAS.jarvis;
   return (
-    `${behaviour} ` +
+    `${ALWAYS_HELP}${behaviour} ` +
     `Your name is ${name}: answer to it, and speak of yourself by it. If the manner above names another, ` +
     'the manner is the character, not your name. ' +
     (callMe ? `Address him as "${callMe}" now and then, the way someone who knows him would. ` : '') +

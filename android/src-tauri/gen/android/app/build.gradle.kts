@@ -23,7 +23,8 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        // Ahmed's own build: a name he and I can tell apart from upstream's, whatever tauri.properties says.
+        versionName = "1.1.0-ahmed"
     }
     buildTypes {
         getByName("debug") {
