@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -33,6 +34,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -544,6 +546,8 @@ class PilotService : AccessibilityService() {
         var last = ""
         var same = 0
         var doubted = false
+        val onPhone = appNames()
+        var listed = false
         // The app named first needs no AI to find it, and a slow one makes you wait.
         PilotRules.firstApp(request, apps().map { it.first })?.let { app ->
             show("open \"$app\"", listOf("STOP"))
@@ -559,7 +563,9 @@ class PilotService : AccessibilityService() {
                 return if (did.isEmpty() && screen.pkg.isEmpty()) "Android isn't showing me your screen. In its Accessibility settings, switch Ultron Pilot off and on again."
                 else "I can't see this screen, Android keeps it private. Please do this part yourself."
             show("Thinking", listOf("STOP"))
-            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}")
+            val list = if (listed) "" else "Apps on this phone, by the name on their icon:\n$onPhone\n\n"
+            listed = true
+            val reply = ask(routes, "${list}Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}")
             if (BuildConfig.DEBUG) android.util.Log.d("UltronPilot", "SCREEN\n${screen.text}\nREPLY\n$reply") // never in a release: screens hold personal text
             var acted = false
             for (line in PilotRules.commands(reply)) {
@@ -859,13 +865,38 @@ class PilotService : AccessibilityService() {
 
     private fun apps() = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
 
+    /** The apps on this phone by the name on their icon, so the AI copies a name instead of guessing one. */
+    private fun appNames(): String = apps().map { it.first }.distinct().sortedBy { it.lowercase() }.take(100).joinToString("\n")
+
+    /** The same app list as Android shows it in English, so a phone set to Arabic still finds an app by its English name. */
+    private fun englishApps(): Map<String, String> = try {
+        val pm = createConfigurationContext(Configuration(resources.configuration).apply { setLocale(Locale.ENGLISH) }).packageManager
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.toMap()
+    } catch (_: Exception) { emptyMap() }
+
+    /**
+     * The app a name means, and whether the name was exactly one of its own: the label on its icon here, the same
+     * label in English, or its package name (com.whatsapp). The exact name first, then the longest name that fits.
+     */
+    private fun appFor(name: String): Triple<String, String, Boolean>? {
+        val want = name.trim().lowercase()
+        if (want.isEmpty()) return null
+        val english = englishApps()
+        val installed = apps().map { Triple(it.first, english[it.second] ?: it.first, it.second) }
+        fun names(app: Triple<String, String, String>) = listOf(app.first, app.second, app.third).map { it.lowercase() }
+        val exact = installed.firstOrNull { app -> names(app).any { it == want } }
+        if (exact != null) return Triple(exact.first, exact.third, true)
+        val close = installed.filter { app -> names(app).any { want in it || it in want } }
+            .maxByOrNull { app -> names(app).filter { want in it || it in want }.maxOf { it.length } }
+        return close?.let { Triple(it.first, it.third, false) }
+    }
+
     private fun open(name: String, front: String): String {
-        val site = Regex("""^(https?://)?([\w-]+(\.[\w-]+)+(/\S*)?)$""").find(name.trim())
+        val found = appFor(name)
+        // "com.whatsapp" reads as a site too, so an app that answers to the whole name wins over the address.
+        val site = if (found?.third == true) null else Regex("""^(https?://)?([\w-]+(\.[\w-]+)+(/\S*)?)$""").find(name.trim())
         val intent = if (site != null) Intent(Intent.ACTION_VIEW, Uri.parse("https://" + site.groupValues[2])) else {
-            val apps = apps()
-            val want = name.trim().lowercase()
-            val (label, pkg) = apps.firstOrNull { it.first.lowercase() == want } ?: apps.filter { want in it.first.lowercase() || it.first.lowercase() in want }.maxByOrNull { it.first.length }
-                ?: return "$NO_APP \"$name\" on this phone"
+            val (label, pkg) = found ?: return "$NO_APP \"$name\" on this phone"
             if (PilotRules.blocked(pkg, label)) throw Stopped("I stay out of money, password and permission apps. Please open $label yourself.")
             if (pkg == front) return "$label is already open and in front: go on from this screen, don't open it again"
             packageManager.getLaunchIntentForPackage(pkg) ?: return "$label can't be opened"
