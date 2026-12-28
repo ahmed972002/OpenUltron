@@ -92,6 +92,9 @@ export type Settings = {
   model: 'ultron-free' | 'qwen3.5:2b';
   replyStyle: 'short' | 'detailed';
   name: string; // what it is called: the header, its voice of itself, the prompt
+  ui: 'en' | 'ar'; // the language of the phone's own screens
+  voice: VoicePreset; // which character it sounds like
+  pitch: number; // 0 = the phone's own for that voice
   callMe: string;
   creator: string; // used only on this PC, never sent to the cloud model
   autoListen: boolean; // start listening automatically without pressing Space
@@ -114,6 +117,7 @@ const DEFAULTS: Settings = {
   model: 'ultron-free',
   replyStyle: 'short',
   name: 'Ultron',
+  ui: 'en',
   voice: 'device',
   pitch: 0,
   callMe: 'sir',

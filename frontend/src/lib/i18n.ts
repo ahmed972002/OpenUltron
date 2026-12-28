@@ -1,0 +1,103 @@
+/**
+ * The phone's language. Arabic is written as Egyptian Arabic, the way he speaks.
+ * Every string is looked up by its English text, so a string without a translation
+ * still shows in English instead of disappearing.
+ */
+export type UiLang = 'en' | 'ar';
+
+export const UI_LANGS: [UiLang, string][] = [['en', 'English'], ['ar', 'العربية']];
+
+const AR: Record<string, string> = {
+  // the HUD
+  'Linked to your PC': 'متوصل بالكمبيوتر',
+  Standalone: 'شغال لوحده',
+  'Tap the core to talk': 'دوس على الدايرة واتكلم',
+  Listening: 'بسمعك',
+  Thinking: 'بفكر',
+  Speaking: 'بتكلم',
+  'Ask about what you see': 'اسأل عن اللي شايفه',
+  'Pilot: I use your phone for you': 'بايلوت: أنا بستخدم موبايلك بدالك',
+  'Teach me a task': 'علّمني مهمة',
+  'Plan my day': 'خطّطلي يومي',
+  'What’s in the news today?': 'إيه الأخبار النهاردة؟',
+  'Explain something new to me': 'اشرحلي حاجة جديدة',
+  'What should I do?': 'أعمل إيه؟',
+  'Ask about this': 'اسأل عن ده',
+  'Tasks you taught me': 'مهام علّمتنيها',
+  'Do it': 'نفّذها',
+  Forget: 'امسحها',
+  'Your chats show up here.': 'محادثاتك هتظهر هنا.',
+  Chat: 'المحادثة',
+  Activity: 'النشاط',
+  'My PC': 'الكمبيوتر',
+  // settings
+  Settings: 'الإعدادات',
+  'AI and keys': 'الذكاء والمفاتيح',
+  'Your PC': 'الكمبيوتر بتاعك',
+  'Voice and language': 'الصوت واللغة',
+  Conversation: 'الكلام',
+  'Look and theme': 'الشكل والألوان',
+  'Support Ultron': 'ادعم ألترون',
+  'About and help': 'عن التطبيق والمساعدة',
+  'What you can say': 'تقدر تقول إيه',
+  'What’s new': 'الجديد',
+  'Gemma on this phone': 'جيما على الموبايل',
+  'Another AI': 'ذكاء تاني',
+  'Add a free key': 'ضيف مفتاح مجاني',
+  'Not used': 'مش مستخدم',
+  Linked: 'متوصل',
+  'Not answering': 'مش بيرد',
+  'Not linked yet': 'لسه مش متوصل',
+  Short: 'قصير',
+  Detailed: 'مفصّل',
+  'Language you speak': 'اللغة اللي بتتكلمها',
+  'Voice engine': 'محرّك الصوت',
+  'Voice character': 'شخصية الصوت',
+  Voice: 'الصوت',
+  Male: 'راجل',
+  Female: 'ست',
+  'Phone voice': 'صوت الموبايل',
+  Pitch: 'حدّة الصوت',
+  'Speaking speed': 'سرعة الكلام',
+  Replies: 'الردود',
+  'Its name': 'اسمه',
+  'Who made it, when someone asks': 'مين عمله، لو حد سأل',
+  'Your default look': 'الشكل الافتراضي',
+  Colour: 'اللون',
+  Back: 'رجوع',
+  'Close settings': 'اقفل الإعدادات',
+  Close: 'اقفل',
+  'Close the camera': 'اقفل الكاميرا',
+  'Open the camera': 'افتح الكاميرا',
+  'Switch Pilot off': 'اقفل بايلوت',
+  'Switch Pilot on': 'افتح بايلوت',
+  Send: 'ابعت',
+  Talk: 'اتكلم',
+  Stop: 'اقف',
+  'Stop listening': 'بلاش تسمع',
+  Interrupt: 'قاطعني',
+  'Start talking': 'ابدأ الكلام',
+};
+
+/** `Say “X” to start` and other sentences with a name in them. */
+const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Say “(.+)” to start$/, (m) => `قول «${m[1]}» عشان يبدأ`],
+  [/^(.+) calls you$/, (m) => `${m[1]} بيناديك`],
+  [/^Ask (.+)$/, (m) => `اسأل ${m[1]}`],
+  [/^Message (.+)$/, (m) => `رسالة لـ ${m[1]}`],
+  [/^Your chats with (.+) show up here\.$/, (m) => `محادثاتك مع ${m[1]} هتظهر هنا.`],
+];
+
+export function tr(lang: UiLang, text: string): string {
+  if (lang !== 'ar') return text;
+  const plain = AR[text];
+  if (plain) return plain;
+  for (const [re, say] of PATTERNS) {
+    const m = text.match(re);
+    if (m) return say(m);
+  }
+  return text;
+}
+
+/** Arabic reads right to left: the whole phone turns around, not just the words. */
+export const rtl = (lang: UiLang) => lang === 'ar';
