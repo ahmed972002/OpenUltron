@@ -347,6 +347,7 @@ const CSS = `
 .jv-phone .jv-drawer label,.jv-phone .jv-drawer fieldset{font-size:15px}
 .jv-phone .jv-drawer legend{font-size:18px;font-weight:500;color:var(--text);margin-bottom:12px}
 .jv-phone .jv-drawer select,.jv-phone .jv-drawer label>input:not([type]),.jv-phone .jv-drawer label>input[type=password]{width:100%;min-width:0;height:52px;padding:0 14px;border:1px solid var(--edge);border-radius:16px;background:#1d0b0b;color:var(--text);font:400 16px "Geist Variable",sans-serif}
+.jv-phone .jv-drawer label>textarea{width:100%;min-width:0;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:#1d0b0b;color:var(--text);font:400 16px/1.45 "Geist Variable",sans-serif;resize:vertical}
 .jv-phone .jv-drawer .jv-icon{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.08)}
 .jv-phone .jv-drawer .jv-reset{height:52px;border-radius:26px;border-color:var(--edge);color:var(--text);font:500 15px "Geist Variable",sans-serif}
 .jv-phone .pl-mode button{flex:1}

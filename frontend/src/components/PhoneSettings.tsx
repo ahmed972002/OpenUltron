@@ -6,6 +6,7 @@ import { NOTES, type Notes } from '../lib/releaseNotes';
 import type { License } from '../lib/license';
 import type { Settings } from '../pages/UltronPage';
 import { VOICES, VOICE_LIST } from '../lib/voices';
+import { PERSONAS, PERSONA_LIST } from '../lib/persona';
 import { rtl, tr, UI_LANGS } from '../lib/i18n';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
@@ -216,6 +217,13 @@ export function PhoneSettings(p: Props) {
         {page === 'talk' && (
           <>
             <Pick name={t('Replies')} now={s.replyStyle} from={[['short', t('Short')], ['detailed', t('Detailed')]]} onPick={(v) => update({ replyStyle: v })} />
+            <Pick name={t('Character')} now={s.persona} from={PERSONA_LIST.map(([id, label]): [Settings['persona'], string] => [id, t(label)])} onPick={(v) => update({ persona: v })} />
+            <p className="jv-hint">{t(PERSONAS[s.persona].about)}</p>
+            <label>
+              {t('How it talks, in your words')}
+              <textarea value={s.personaNote} rows={3} onChange={(e) => update({ personaNote: e.target.value })} placeholder={t('For example: short answers, and never call me sir')} />
+              <small>{t('Added to the character above, in every language.')}</small>
+            </label>
             <label>
               {t('Its name')}
               <input value={s.name} onChange={(e) => update({ name: e.target.value })} placeholder="Ultron" />
@@ -224,6 +232,7 @@ export function PhoneSettings(p: Props) {
             <label>
               {t(`${name} calls you`)}
               <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
+              <small>Your name, or “sir”. It uses this when it speaks to you.</small>
             </label>
             <label>
               {t('Who made it, when someone asks')}

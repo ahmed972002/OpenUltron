@@ -8,6 +8,7 @@ import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, replyIn, replyLanguage } from '../lib/language';
 import type { VoicePreset } from '../lib/voices';
 import type { UiLang } from '../lib/i18n';
+import { personaPrompt, type PersonaId } from '../lib/persona';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -92,6 +93,8 @@ export type Settings = {
   rate: number;
   model: 'ultron-free' | 'qwen3.5:2b';
   replyStyle: 'short' | 'detailed';
+  persona: PersonaId; // how it behaves: JARVIS, Ultron, FRIDAY, or plain
+  personaNote: string; // his own words on how it should behave, in every language
   name: string; // what it is called: the header, its voice of itself, the prompt
   ui: UiLang; // the language of the phone's own screens
   voice: VoicePreset; // which character it sounds like
@@ -117,6 +120,8 @@ const DEFAULTS: Settings = {
   rate: 1.05,
   model: 'ultron-free',
   replyStyle: 'short',
+  persona: 'jarvis',
+  personaNote: '',
   name: 'Ultron',
   ui: 'en',
   voice: 'device',
@@ -197,24 +202,24 @@ function systemPrompt(s: Settings, brief = false): string {
       : 'Reply thoroughly but conversationally, in short spoken sentences.';
   const language = replyLanguage(s.lang, brief);
   const name = assistantName(s);
+  // The manner is his to set in Settings, Conversation: a character, and his own words on top.
+  const behaviour = personaPrompt(s.persona, s.personaNote, name, s.callMe);
   if (brief)
     return (
-      `You are ${name}, a calm, precise personal AI assistant speaking out loud. ` +
+      behaviour +
       `Asked who you are or who made you, say exactly: I am ${name}, an Artificial Intelligence created by your creator. Never call yourself Gemma. ` +
-      `${language} ${length} No markdown, lists or emoji. ` +
-      (s.callMe ? `Call the user "${s.callMe}" sometimes. ` : '') +
+      `${language} ${length} ` +
       `It is ${new Date().toLocaleString()}.`
     );
   return (
-    `Your name is ${name}: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ` +
+    behaviour +
     'Never call yourself Nemotron, Qwen, Gemma or any model name, and never mention NVIDIA, Google or who trained you. ' +
     `If asked who you are or who made you, say exactly: I am ${name}, an Artificial Intelligence created by your creator. ` +
     // Without this it gave that line to every question about OmniRoute, models or speed.
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
     'Speech-to-text can mishear; if a request looks garbled, briefly ask the user to repeat it. ' +
-    `${language} ${length} Never use markdown, lists, code blocks or emoji. ` +
-    (s.callMe ? `Address the user as "${s.callMe}" occasionally. ` : '') +
+    `${language} ${length} ` +
     `The current time is ${new Date().toLocaleString()}.`
   );
 }
