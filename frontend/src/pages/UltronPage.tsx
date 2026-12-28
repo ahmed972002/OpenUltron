@@ -6,6 +6,7 @@ import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio 
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, replyIn, replyLanguage } from '../lib/language';
+import type { VoicePreset } from '../lib/voices';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -113,6 +114,8 @@ const DEFAULTS: Settings = {
   model: 'ultron-free',
   replyStyle: 'short',
   name: 'Ultron',
+  voice: 'device',
+  pitch: 0,
   callMe: 'sir',
   creator: '',
   autoListen: false,
@@ -998,12 +1001,13 @@ export function UltronPage() {
         // Hindi needs a Hindi voice: an English one mangles it
         const hindi = isHindi(text);
         // Android's WebView has no speechSynthesis: the phone's own voice instead.
-        if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate).catch(() => undefined).then(resolve);
+        if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).catch(() => undefined).then(resolve);
         const u = new SpeechSynthesisUtterance(text);
         const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
         if (v) u.voice = v;
         if (hindi) u.lang = 'hi-IN';
         u.rate = s.rate;
+        if (s.pitch > 0) u.pitch = s.pitch;
         u.onend = u.onerror = () => resolve();
         speechSynthesis.speak(u);
       }),

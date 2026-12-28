@@ -43,6 +43,7 @@ class SpeakArgs {
     var lang: String = "en-US"
     var male: Boolean = true
     var rate: Float = 1f
+    var pitch: Float = 0f // 0: the voice's own, by male or female
 }
 
 @InvokeArg
@@ -211,6 +212,7 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
         synchronized(speaking) {
             choose(t, Locale.forLanguageTag(args.lang), args.male)
             t.setSpeechRate(args.rate.coerceIn(0.5f, 2f))
+            if (args.pitch > 0f) t.setPitch(args.pitch.coerceIn(0.3f, 2f)) // the character he picked in Settings
             sentences[id] = args to using
             if (t.speak(args.text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) failed(id)
         }

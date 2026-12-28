@@ -5,6 +5,7 @@ import type { PhoneLink } from '../lib/phone';
 import { NOTES, type Notes } from '../lib/releaseNotes';
 import type { License } from '../lib/license';
 import type { Settings } from '../pages/UltronPage';
+import { VOICES, VOICE_LIST } from '../lib/voices';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
@@ -169,6 +170,13 @@ export function PhoneSettings(p: Props) {
                 </select>
               </label>
             )}
+            <Pick
+              name="Voice character"
+              now={s.voice}
+              from={VOICE_LIST}
+              onPick={(v) => update({ voice: v, pitch: VOICES[v].pitch, rate: VOICES[v].rate, kokoroVoice: VOICES[v].male ? 'bm_george' : 'bf_emma' })}
+            />
+            <p className="jv-hint">{VOICES[s.voice].about}. These are the phone’s own voices: pitch and speed are what make the character, so it is close, not the film’s.</p>
             {!p.linked ? (
               <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
             ) : s.engine === 'browser' ? (
@@ -187,6 +195,10 @@ export function PhoneSettings(p: Props) {
                 </select>
               </label>
             )}
+            <label>
+              <span>Pitch <output>{s.pitch > 0 ? s.pitch.toFixed(2) : 'auto'}</output></span>
+              <input type="range" min="0.5" max="1.5" step="0.05" value={s.pitch > 0 ? s.pitch : 1} onChange={(e) => update({ pitch: Number(e.target.value) })} />
+            </label>
             <label>
               <span>Speaking speed <output>{s.rate.toFixed(2)}×</output></span>
               <input type="range" min="0.7" max="1.5" step="0.05" value={s.rate} onChange={(e) => update({ rate: Number(e.target.value) })} />
