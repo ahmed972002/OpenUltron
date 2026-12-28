@@ -37,14 +37,14 @@ function greeting(name: string) {
 const TEACH = 'Let me teach you to ';
 
 /** What you taught Ultron, with every step it will do. Nothing to show: nothing on the screen. */
-function Lessons({ onRun }: { onRun: (name: string) => void }) {
+function Lessons({ onRun, ui }: { onRun: (name: string) => void; ui: UiLang }) {
   const [list, setList] = useState<Lesson[]>([]);
   const load = () => void lessons().then(setList);
   useEffect(load, []);
   if (!list.length) return null;
   return (
     <div className="ph-lessons">
-      <h3>{tr(p.ui, 'Tasks you taught me')}</h3>
+      <h3>{tr(ui, 'Tasks you taught me')}</h3>
       {list.map((l) => (
         <details key={l.name}>
           <summary>{l.name}</summary>
@@ -235,7 +235,7 @@ export function PhoneHud(p: {
               <>
                 <p className="ph-fine">Pilot sends the words on your screen to the AI you chose. It asks before it sends, buys or deletes, never types passwords, and stays out of banking apps. Stop it with STOP.</p>
                 <button className="ph-start" onClick={() => p.onPilotCard('start')}>Start Pilot</button>
-                <Lessons onRun={(name) => (p.onPilotCard('close'), p.onAsk(name))} />
+                <Lessons ui={p.ui} onRun={(name) => (p.onPilotCard('close'), p.onAsk(name))} />
               </>
             )}
           </section>
