@@ -61,6 +61,7 @@ function Lessons({ onRun, ui }: { onRun: (name: string) => void; ui: UiLang }) {
 
 export function PhoneHud(p: {
   phase: Phase;
+  mic: boolean; // the mic is on: it keeps listening, answer after answer, until he stops it
   linked: boolean;
   local: boolean; // Gemma, on this phone, is answering
   log: Line[];
@@ -106,7 +107,12 @@ export function PhoneHud(p: {
   const waiting = phase === 'thinking' && !(last?.role === 'ultron' && last.text);
   const head = p.heard || (waiting ? asked : talked && reply ? reply : p.vision ? '' : greeting(p.callMe));
   const size = head.length < 70 ? 'l' : head.length < 190 ? 'm' : 's';
-  const state = { idle: 'Tap the core to talk', listening: 'Listening', thinking: p.local ? 'Thinking on this phone. The first answer takes the longest.' : 'Thinking', speaking: 'Speaking' }[phase];
+  const state =
+    phase === 'listening' && p.mic
+      ? 'Listening, tap the core to stop'
+      : phase === 'idle' && p.mic
+        ? 'Listening, tap the core to stop'
+        : { idle: 'Tap the core to talk', listening: 'Listening', thinking: p.local ? 'Thinking on this phone. The first answer takes the longest.' : 'Thinking', speaking: 'Speaking' }[phase];
   const busy = phase === 'thinking' || phase === 'speaking';
   const typed = !!p.draft.trim();
   const note = last?.role === 'system' ? last.text : p.waking ? 'The humanoid is loading. It needs the internet for that.' : '';
@@ -177,8 +183,8 @@ export function PhoneHud(p: {
         {typed ? (
           <button type="submit" className="ph-go" aria-label="Send"><ArrowUp size={24} /></button>
         ) : (
-          <button type="button" className="ph-go" onClick={p.onCore} aria-label={busy ? 'Stop' : phase === 'listening' ? 'Stop listening' : 'Talk'}>
-            {busy ? <Square size={18} fill="currentColor" /> : phase === 'listening' ? <span className="ph-bars" aria-hidden><i /><i /><i /><i /></span> : <Mic size={24} />}
+          <button type="button" className={`ph-go ${!busy && p.mic ? 'ph-go-live' : ''}`} onClick={p.onCore} aria-label={busy ? 'Stop' : p.mic ? 'Stop listening' : 'Talk'}>
+            {busy ? <Square size={18} fill="currentColor" /> : p.mic ? <span className="ph-bars" aria-hidden><i /><i /><i /><i /></span> : <Mic size={24} />}
           </button>
         )}
       </form>
@@ -305,6 +311,7 @@ const CSS = `
 .ph-dock input::placeholder{color:var(--muted);opacity:1}
 .ph-go{flex:none;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--acc) 78%,var(--warm)),color-mix(in srgb,var(--acc) 72%,#000));box-shadow:inset 0 1px 1px rgba(255,255,255,.4);transition:border-radius .35s var(--spring)}
 .ph-dock-thinking .ph-go,.ph-dock-speaking .ph-go{border-radius:19px}
+.ph-go-live{box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 0 0 3px color-mix(in srgb,var(--acc) 45%,transparent)}
 .ph-bars{display:flex;align-items:center;gap:4px;height:24px}
 .ph-bars i{width:4px;height:100%;border-radius:2px;background:#fff;transform:scaleY(.3);animation:ph-bar .8s ease-in-out infinite alternate}
 .ph-bars i:nth-child(2){animation-delay:-.5s}.ph-bars i:nth-child(3){animation-delay:-.2s}.ph-bars i:nth-child(4){animation-delay:-.7s}

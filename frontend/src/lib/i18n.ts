@@ -74,6 +74,17 @@ const AR: Record<string, string> = {
   'Clipped and cold, precise, a little menacing': 'كلامه مقطّع وبارد ودقيق، وفيه رهبة خفيفة',
   'Quick and warm, practical, a little playful': 'سريع ودافي وعملي، وبيلعب شوية',
   'No character: neutral and helpful': 'من غير طبع: محايد وبيساعد',
+  // listening
+  'Listening, tap the core to stop': 'بسمعك، دوس على الدايرة عشان توقف',
+  'Keep listening after it answers': 'يسمع تاني بعد ما يرد',
+  'Like a phone call: talk again without tapping': 'زي مكالمة: اتكلم تاني من غير ما تدوس',
+  'Stop listening after': 'يقفل السماع بعد',
+  '1 min': 'دقيقة',
+  '3 min': '٣ دقايق',
+  '5 min': '٥ دقايق',
+  Never: 'مش بيقفل',
+  'With the mic on it keeps listening, so you can answer back without touching the phone. It closes itself after a while with nobody talking, and whenever the app leaves the screen.':
+    'طول ما المايك شغال هو بيسمع، فتقدر ترد عليه من غير ما تلمس الموبايل. بيقفل لوحده لو محدش اتكلم فترة، وأول ما التطبيق يخرج من الشاشة.',
   'Who made it, when someone asks': 'مين عمله، لو حد سأل',
   'Your default look': 'الشكل الافتراضي',
   Colour: 'اللون',
@@ -99,6 +110,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Ask (.+)$/, (m) => `اسأل ${m[1]}`],
   [/^Message (.+)$/, (m) => `رسالة لـ ${m[1]}`],
   [/^Your chats with (.+) show up here\.$/, (m) => `محادثاتك مع ${m[1]} هتظهر هنا.`],
+  [/^Stopped listening after (\d+) minutes of quiet\. Tap the core when you want to talk again\.$/,
+    (m) => `قفلت السماع بعد ${m[1]} دقايق سكوت. دوس على الدايرة لما تحب تتكلم تاني.`],
 ];
 
 export function tr(lang: UiLang, text: string): string {

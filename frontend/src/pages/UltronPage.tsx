@@ -95,6 +95,8 @@ export type Settings = {
   replyStyle: 'short' | 'detailed';
   persona: PersonaId; // how it behaves: JARVIS, Ultron, FRIDAY, or plain
   personaNote: string; // his own words on how it should behave, in every language
+  continuous: boolean; // phone: after an answer it listens again, so he can just keep talking
+  listenFor: number; // minutes of quiet before the mic closes itself (0 = until he stops it)
   name: string; // what it is called: the header, its voice of itself, the prompt
   ui: UiLang; // the language of the phone's own screens
   voice: VoicePreset; // which character it sounds like
@@ -122,6 +124,8 @@ const DEFAULTS: Settings = {
   replyStyle: 'short',
   persona: 'jarvis',
   personaNote: '',
+  continuous: true,
+  listenFor: 3,
   name: 'Ultron',
   ui: 'en',
   voice: 'device',
@@ -627,6 +631,8 @@ export function UltronPage() {
   const ctxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const phoneEarsRef = useRef(false); // Android: mic on (the phone's own recognizer)
+  const listenDeadlineRef = useRef(0); // phone: when quiet listening closes itself (0 = never)
+  const answeredRef = useRef(false); // phone: an answer has been spoken since the mic came on
   const resumeRef = useRef<() => void>(() => {});
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const pcmRef = useRef<Ring | null>(null); // the last seconds of mic audio
@@ -950,15 +956,37 @@ export function UltronPage() {
   startRecognitionRef.current = startRecognition;
 
   /** Back to listening if the mic is live, else standby. */
+  /** The mic is not left open for ever: this much quiet and it closes itself (0 = he closes it). */
+  const holdMic = useCallback(() => {
+    const min = settingsRef.current.listenFor;
+    listenDeadlineRef.current = min > 0 ? Date.now() + min * 60_000 : 0;
+  }, []);
+
+  /** Phone: the mic closes, and it says why. */
+  const closeMic = useCallback((why?: string) => {
+    phoneEarsRef.current = false;
+    listenDeadlineRef.current = 0;
+    answeredRef.current = false;
+    stopNative();
+    go('idle');
+    if (why) say({ role: 'system', text: why });
+  }, [go, say]);
+
   const resume = useCallback(() => {
     if (onPhone()) {
       // Android: the phone's recognizer, one sentence at a time, while the mic is on.
       if (!phoneEarsRef.current) return go('idle');
+      // Continuous off: one question per tap, so an answer ends the session.
+      if (!settingsRef.current.continuous && answeredRef.current) return closeMic();
+      // Nobody has said anything for a while: stop listening rather than hold the mic.
+      if (listenDeadlineRef.current && Date.now() > listenDeadlineRef.current)
+        return closeMic(`Stopped listening after ${settingsRef.current.listenFor} minutes of quiet. Tap the core when you want to talk again.`);
       go('listening');
       void listenOnce(settingsRef.current.lang).then(
         (said) => {
           if (!phoneEarsRef.current || phaseRef.current !== 'listening') return;
           if (!said) return resumeRef.current();
+          holdMic(); // he is talking: the quiet timer starts again
           // The phone's recognizer gives no audio to check: refused while a yes is pending (#81).
           void checkNoAudio().then((v) => {
             if (v.owner) return heardRef.current(said);
@@ -977,7 +1005,7 @@ export function UltronPage() {
     if (!streamRef.current) return go('idle');
     go('listening');
     if (settingsRef.current.ears === 'whisper' || !startRecognition()) startEars();
-  }, [go, startRecognition, startEars]);
+  }, [closeMic, go, startRecognition, startEars]);
   resumeRef.current = resume;
 
   // ----------------------------------------------------------------- speaking
@@ -1011,7 +1039,10 @@ export function UltronPage() {
         // Hindi needs a Hindi voice: an English one mangles it
         const hindi = isHindi(text);
         // Android's WebView has no speechSynthesis: the phone's own voice instead.
-        if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).catch(() => undefined).then(resolve);
+        if (onPhone()) {
+          answeredRef.current = true;
+          return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate, s.pitch).catch(() => undefined).then(resolve);
+        }
         const u = new SpeechSynthesisUtterance(text);
         const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
         if (v) u.voice = v;
@@ -1554,6 +1585,17 @@ export function UltronPage() {
     go('idle');
   }, [go, interrupt, stopMic]);
 
+  // Android pauses the app when it leaves the screen, but the recognizer would still hold
+  // the microphone: close it then, so a phone in a pocket is not listening to the room.
+  useEffect(() => {
+    if (!onPhone()) return;
+    const hide = () => {
+      if (document.visibilityState === 'hidden' && phoneEarsRef.current) closeMic();
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, [closeMic]);
+
   /** Core / Space: start listening, stop listening, or interrupt a reply. */
   const onCore = useCallback(() => {
     const p = phaseRef.current;
@@ -1562,7 +1604,14 @@ export function UltronPage() {
       resume();
     } else if (onPhone()) {
       phoneEarsRef.current = !phoneEarsRef.current;
-      if (!phoneEarsRef.current) stopNative();
+      if (!phoneEarsRef.current) {
+        listenDeadlineRef.current = 0;
+        answeredRef.current = false;
+        stopNative();
+      } else {
+        answeredRef.current = false;
+        holdMic();
+      }
       resume();
     } else if (streamRef.current) stopMic();
     else void startMic();
@@ -1884,6 +1933,7 @@ export function UltronPage() {
       {onPhone() ? (
         <PhoneHud
           phase={phase}
+          mic={phoneEarsRef.current}
           linked={link === 'synced'}
           local={local}
           log={log}

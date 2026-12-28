@@ -219,6 +219,21 @@ export function PhoneSettings(p: Props) {
             <Pick name={t('Replies')} now={s.replyStyle} from={[['short', t('Short')], ['detailed', t('Detailed')]]} onPick={(v) => update({ replyStyle: v })} />
             <Pick name={t('Character')} now={s.persona} from={PERSONA_LIST.map(([id, label]): [Settings['persona'], string] => [id, t(label)])} onPick={(v) => update({ persona: v })} />
             <p className="jv-hint">{t(PERSONAS[s.persona].about)}</p>
+            <Card>
+              <Switch
+                name={t('Keep listening after it answers')}
+                now={t('Like a phone call: talk again without tapping')}
+                on={s.continuous}
+                onFlip={(on) => update({ continuous: on })}
+              />
+              <Pick
+                name={t('Stop listening after')}
+                now={String(s.listenFor)}
+                from={[['1', t('1 min')], ['3', t('3 min')], ['5', t('5 min')], ['0', t('Never')]]}
+                onPick={(v) => update({ listenFor: Number(v) })}
+              />
+            </Card>
+            <p className="jv-hint">{t('With the mic on it keeps listening, so you can answer back without touching the phone. It closes itself after a while with nobody talking, and whenever the app leaves the screen.')}</p>
             <label>
               {t('How it talks, in your words')}
               <textarea value={s.personaNote} rows={3} onChange={(e) => update({ personaNote: e.target.value })} placeholder={t('For example: short answers, and never call me sir')} />
