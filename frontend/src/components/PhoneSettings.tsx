@@ -319,8 +319,9 @@ export function PhoneSettings(p: Props) {
             <Card>
               <Row name={t('What’s new')} now="What changed in each version" onClick={() => go('notes')} />
               <Row name={t('What you can say')} now="Examples for everything Ultron does" onClick={() => go('help')} />
+              <Row icon={ShieldCheck} name={t('Privacy')} now={t('What leaves your phone, and where it goes')} onClick={() => go('privacy')} />
             </Card>
-            <Links from={[['problem', 'Report a problem', 'Opens GitHub. Never post your AI keys'], ['privacy', 'Privacy', 'What leaves your phone, and where it goes'], ['star', 'Source code', 'Open source, by Nitish and contributors']]} />
+            <Links from={[['problem', 'Report a problem', 'Opens GitHub. Never post your AI keys'], ['star', 'Source code', 'Open source, by Nitish and contributors']]} />
             <h3>Credits</h3>
             <Links from={[['instagram', 'Made by Nitish', '@mrashwathama on Instagram'], ['credits', 'Open projects', 'What Pilot builds on']]} />
             <Reset onReset={p.onReset} />

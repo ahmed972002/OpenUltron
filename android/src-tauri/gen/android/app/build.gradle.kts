@@ -24,7 +24,7 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         // Ahmed's own build: a name he and I can tell apart from upstream's, whatever tauri.properties says.
-        versionName = "1.1.0-ahmed"
+        versionName = "1.2.0-ahmed"
     }
     buildTypes {
         getByName("debug") {
