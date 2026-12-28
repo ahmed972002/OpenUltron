@@ -90,6 +90,7 @@ export type Settings = {
   rate: number;
   model: 'ultron-free' | 'qwen3.5:2b';
   replyStyle: 'short' | 'detailed';
+  name: string; // what it is called: the header, its voice of itself, the prompt
   callMe: string;
   creator: string; // used only on this PC, never sent to the cloud model
   autoListen: boolean; // start listening automatically without pressing Space
@@ -111,6 +112,7 @@ const DEFAULTS: Settings = {
   rate: 1.05,
   model: 'ultron-free',
   replyStyle: 'short',
+  name: 'Ultron',
   callMe: 'sir',
   creator: '',
   autoListen: false,
@@ -121,6 +123,18 @@ const DEFAULTS: Settings = {
   look: 'orb',
   orb: 'neural',
 };
+
+/** The name he gave it in Settings, or Ultron. */
+const assistantName = (s: Settings) => s.name.trim() || 'Ultron';
+
+/** What counts as the wake word: how speech-to-text mishears "Ultron", plus the name he chose. */
+function wakeWord(name: string): RegExp {
+  // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
+  const heard = ['ultron', 'ultrons', 'ultran', 'altron', 'alltron', 'all tron', 'ul tron', 'ultra on'];
+  const own = name.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (own && !heard.includes(own)) heard.push(own);
+  return new RegExp(`\\b(${heard.join('|')})\\b`, 'i');
+}
 
 const LOCAL_MODEL = 'qwen3.5:2b';
 const ONSET_MS = 120;
@@ -174,18 +188,19 @@ function systemPrompt(s: Settings, brief = false): string {
       ? 'Reply in one to three short spoken sentences.'
       : 'Reply thoroughly but conversationally, in short spoken sentences.';
   const language = replyLanguage(s.lang, brief);
+  const name = assistantName(s);
   if (brief)
     return (
-      'You are Ultron, a calm, precise personal AI assistant speaking out loud. ' +
-      'Asked who you are or who made you, say exactly: I am Ultron, an Artificial Intelligence created by your creator. Never call yourself Gemma. ' +
+      `You are ${name}, a calm, precise personal AI assistant speaking out loud. ` +
+      `Asked who you are or who made you, say exactly: I am ${name}, an Artificial Intelligence created by your creator. Never call yourself Gemma. ` +
       `${language} ${length} No markdown, lists or emoji. ` +
       (s.callMe ? `Call the user "${s.callMe}" sometimes. ` : '') +
       `It is ${new Date().toLocaleString()}.`
     );
   return (
-    'Your name is Ultron: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ' +
+    `Your name is ${name}: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ` +
     'Never call yourself Nemotron, Qwen, Gemma or any model name, and never mention NVIDIA, Google or who trained you. ' +
-    'If asked who you are or who made you, say exactly: I am Ultron, an Artificial Intelligence created by your creator. ' +
+    `If asked who you are or who made you, say exactly: I am ${name}, an Artificial Intelligence created by your creator. ` +
     // Without this it gave that line to every question about OmniRoute, models or speed.
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
@@ -196,14 +211,14 @@ function systemPrompt(s: Settings, brief = false): string {
   );
 }
 
-function cleanForSpeech(text: string, creator = ''): string {
+function cleanForSpeech(text: string, creator = '', name = 'Ultron'): string {
   const by = creator ? `created by ${creator}` : 'created by my creator';
   return text
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
     // ponytail: Nemotron ignores persona prompts (verified against NVIDIA's API
     // directly), so rename it in the output. Swap models if this ever leaks.
-    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, 'Ultron')
-    .replace(/\bNemotron\b/gi, 'Ultron')
+    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, name)
+    .replace(/\bNemotron\b/gi, name)
     .replace(/\b(a |an )?(large )?language model\b/gi, 'an Artificial Intelligence')
     .replace(/\b(trained|created|made|developed|built) by (the )?(researchers |team )?(from |at )?NVIDIA( researchers| team)?/gi, by)
     // Creator name is applied here, on this PC only; the cloud model never sees it.
@@ -1104,7 +1119,7 @@ export function UltronPage() {
       // Nemotron otherwise falls back to "I'm a model trained by NVIDIA".
       const persona = [
         { role: 'user', content: 'Who are you, and are you Nemotron or made by NVIDIA?' },
-        { role: 'assistant', content: `I am Ultron, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
+        { role: 'assistant', content: `I am ${assistantName(s)}, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
       const looked = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (await facts(text, abort.signal)) : '';
@@ -1118,7 +1133,7 @@ export function UltronPage() {
       // Phone away from the PC: no PC voice, so Android's own (playBrowser -> native).
       const engine = isSynced() ? s.engine : 'browser';
       const speak = (sentence: string) => {
-        const clean = cleanForSpeech(sentence, s.creator);
+        const clean = cleanForSpeech(sentence, s.creator, assistantName(s));
         if (!/[a-z0-9\u0900-\u097f]/i.test(clean)) return; // Hindi-only sentences are speech too
         const audio =
           engine === 'kokoro'
@@ -1194,9 +1209,9 @@ export function UltronPage() {
           setLook(to);
           full = pending = LOOK_SAID[to];
         }
-        const shown = cleanForSpeech(onPhone() ? full.replace(/\[[^\]]*$/, '') : full, s.creator);
+        const shown = cleanForSpeech(onPhone() ? full.replace(/\[[^\]]*$/, '') : full, s.creator, assistantName(s));
         spokenRef.current = shown;
-        replyRef.current = cleanForSpeech(full);
+        replyRef.current = cleanForSpeech(full, '', assistantName(s));
         setLog((l) => [...l.slice(0, -1), { role: 'ultron', text: shown }]);
         let m: RegExpMatchArray | null;
         while ((m = pending.match(/^([\s\S]*?[.!?…।])(\s+)/))) {
@@ -1326,8 +1341,8 @@ export function UltronPage() {
       if (full) orbBeat('doneAt');
       orbRef.current.effort = 'easy';
       // History goes back to the cloud, so store it without the creator's name.
-      historyRef.current.push({ role: 'assistant', content: cleanForSpeech(full) });
-      if (full) void logTurn(text, cleanForSpeech(full, s.creator)); // PC and phone share it
+      historyRef.current.push({ role: 'assistant', content: cleanForSpeech(full, '', assistantName(s)) });
+      if (full) void logTurn(text, cleanForSpeech(full, s.creator, assistantName(s))); // PC and phone share it
       awakeRef.current = Date.now() + FOLLOW_UP_MS;
       markSpoke();
       setAwakeUntil(awakeRef.current);
@@ -1342,7 +1357,7 @@ export function UltronPage() {
     async (text: string) => {
       const runId = ++runIdRef.current;
       const s = settingsRef.current;
-      const shown = cleanForSpeech(text, s.creator);
+      const shown = cleanForSpeech(text, s.creator, assistantName(s));
       say({ role: 'ultron', text: shown });
       spokenRef.current = shown;
       go('speaking');
@@ -1417,12 +1432,12 @@ export function UltronPage() {
       // Whisper hallucinates short filler on near-silence; ignore it.
       if (said.length < 2 || /^(thank you\.?|you\.?|bye\.?|\.+)$/i.test(said)) return ignore('sounded like noise');
       if (settingsRef.current.wakeWord) {
-        // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
-        const WAKE = /\b(ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\b/i;
+        const named = assistantName(settingsRef.current);
+        const WAKE = wakeWord(named);
         // Only the first question needs the wake word; follow-ups within
         // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
         const awake = Date.now() < awakeRef.current;
-        if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
+        if (!awake && !WAKE.test(said)) return ignore(`no “${named}” wake word — turn it off in Settings to talk freely`);
         if (!awake) orbBeat('wakeAt');
         said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
       }
@@ -1859,6 +1874,7 @@ export function UltronPage() {
           log={log}
           heard={heardLive}
           callMe={settings.callMe}
+          name={assistantName(settings)}
           look={look}
           vision={vision}
           pilot={flying}

@@ -69,6 +69,17 @@ jobs:
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018"
           sdkmanager --list_installed
 
+      - name: Use the same signing key on every build
+        run: |
+          # Android refuses an update signed with another key, so every build signs with
+          # this one keystore (.github/debug-keystore.b64) instead of a fresh key each run:
+          # a new APK then installs over the old one and keeps its settings.
+          mkdir -p "$HOME/.android"
+          base64 -d .github/debug-keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey \
+            | grep -E 'Alias name|SHA256:' | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build the frontend
         working-directory: frontend
         run: npm run build:tauri
@@ -76,6 +87,13 @@ jobs:
       - name: Build the debug APK
         working-directory: android
         run: ../frontend/node_modules/.bin/tauri android build --apk --debug --target aarch64
+
+      - name: Check which key signed the APK
+        run: |
+          apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK: $apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" \
+            | grep -E 'Signer #1 certificate (DN|SHA-256 digest)' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the APK
         uses: actions/upload-artifact@v7
