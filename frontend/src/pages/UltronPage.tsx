@@ -85,7 +85,7 @@ const isMaleVoice = (id: string) => id[1] === 'm';
 export type Settings = {
   accent: Accent;
   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
-  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR' | 'es-ES';
+  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR' | 'es-ES' | 'ar-EG';
   engine: 'ultron' | 'browser' | 'kokoro';
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
@@ -1143,7 +1143,8 @@ export function UltronPage() {
       const engine = isSynced() ? s.engine : 'browser';
       const speak = (sentence: string) => {
         const clean = cleanForSpeech(sentence, s.creator, assistantName(s));
-        if (!/[a-z0-9\u0900-\u097f]/i.test(clean)) return; // Hindi-only sentences are speech too
+        // Arabic, Hindi or Latin words are all speech; punctuation alone is not.
+        if (!/[a-z0-9\u0600-\u06ff\u0900-\u097f]/i.test(clean)) return;
         const audio =
           engine === 'kokoro'
             ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
@@ -1223,7 +1224,7 @@ export function UltronPage() {
         replyRef.current = cleanForSpeech(full, '', assistantName(s));
         setLog((l) => [...l.slice(0, -1), { role: 'ultron', text: shown }]);
         let m: RegExpMatchArray | null;
-        while ((m = pending.match(/^([\s\S]*?[.!?…।])(\s+)/))) {
+        while ((m = pending.match(/^([\s\S]*?[.!?…।؟])(\s+)/))) {
           speak(m[1]);
           pending = pending.slice(m[0].length);
         }
@@ -1370,7 +1371,7 @@ export function UltronPage() {
       say({ role: 'ultron', text: shown });
       spokenRef.current = shown;
       go('speaking');
-      for (const part of shown.match(/[^.!?…।]+[.!?…।]*\s*/g) || [shown]) {
+      for (const part of shown.match(/[^.!?…।؟]+[.!?…।؟]*\s*/g) || [shown]) {
         if (runId !== runIdRef.current) return;
         if (s.engine !== 'browser') {
           const blob = await (s.engine === 'ultron'

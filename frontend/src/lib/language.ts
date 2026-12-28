@@ -14,6 +14,12 @@ export function replyLanguage(lang: string, brief = false): string {
   if (lang === 'pt-BR') return 'Always reply in Brazilian Portuguese, whatever language the request is in. Address the user as "senhor".';
   if (lang === 'es-ES') return 'Always reply in Spanish, whatever language the request is in. Say titles like "sir" in Spanish too.';
   if (lang === 'hi-IN') return 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).';
+  if (lang === 'ar-EG')
+    return (
+      'Always reply in Egyptian Arabic (العامية المصرية) as people speak it in Egypt, whatever language the request is in. ' +
+      'Write it in Arabic script, not in Latin letters, and keep the names of apps and settings as they are. ' +
+      'Never answer in Modern Standard Arabic unless the question is about religion or a formal text.'
+    );
   if (brief) return 'Reply in English, or in Devanagari if the user speaks Hindi.';
   // Hindi in Latin letters ("haan sir") goes to the English voice and comes out mangled.
   return (
