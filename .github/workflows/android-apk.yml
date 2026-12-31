@@ -21,6 +21,12 @@ on:
 permissions:
   contents: write
 
+# Two builds publishing the same release at once delete each other's asset, so a
+# run waits for the one before it on the same branch instead of overlapping.
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -111,8 +117,14 @@ jobs:
           # and the asset name all come from the versionName inside the built APK, so
           # they follow the app version with no edit here. Re-running a build replaces
           # the asset on the same release (--clobber) instead of failing.
-          apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)
+          # Prefer the arm64 build: it is the small one for a phone. The universal
+          # APK is the fallback when the build makes nothing per ABI.
+          apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -name '*-arm64-debug.apk' -print -quit)
+          if [ -z "$apk" ]; then
+            apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)
+          fi
           echo "APK: $apk"
+          test -n "$apk"
           version=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk" \
             | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")
           test -n "$version"
@@ -126,6 +138,17 @@ jobs:
             gh release create "$tag" --title "Ultron $version" --target "$GITHUB_SHA" \
               --notes "Direct Android APK for Ultron $version. Debug build, signed with the same key as earlier builds, so it installs over the previous version and keeps its settings."
           fi
-          gh release upload "$tag" "$apk#$asset" --clobber
+          # gh keeps the file's own name as the asset name, so copy it first: the
+          # download link then ends in ultron-<version>.apk instead of app-universal-debug.apk.
+          cp "$apk" "/tmp/$asset"
+          gh release upload "$tag" "/tmp/$asset" --clobber
+          # Drop any asset from an older naming, so the release holds one APK only.
+          gh release view "$tag" --json assets --jq '.assets[].name' | while read -r name; do
+            if [ "$name" != "$asset" ]; then
+              gh release delete-asset "$tag" "$name" --yes
+            fi
+          done
+          echo "Direct download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$asset" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           gh release view "$tag" --json url,assets \
             --jq '.url, (.assets[] | "\(.name) \(.size) bytes")' | tee -a "$GITHUB_STEP_SUMMARY"
