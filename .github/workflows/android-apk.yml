@@ -19,7 +19,7 @@ on:
       - 'ci/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -101,3 +101,31 @@ jobs:
           name: ultron-debug-apk
           path: android/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Publish the APK as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A plain .apk on a release page downloads in one tap on a phone, where an
+          # Actions artifact is a zip that has to be unzipped first. The tag, the title
+          # and the asset name all come from the versionName inside the built APK, so
+          # they follow the app version with no edit here. Re-running a build replaces
+          # the asset on the same release (--clobber) instead of failing.
+          apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)
+          echo "APK: $apk"
+          version=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk" \
+            | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")
+          test -n "$version"
+          tag="v$version"
+          asset="ultron-$version.apk"
+          echo "Release $tag, asset $asset"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" --title "Ultron $version" \
+              --notes "Direct Android APK for Ultron $version. Debug build, signed with the same key as earlier builds, so it installs over the previous version and keeps its settings."
+          else
+            gh release create "$tag" --title "Ultron $version" --target "$GITHUB_SHA" \
+              --notes "Direct Android APK for Ultron $version. Debug build, signed with the same key as earlier builds, so it installs over the previous version and keeps its settings."
+          fi
+          gh release upload "$tag" "$apk#$asset" --clobber
+          gh release view "$tag" --json url,assets \
+            --jq '.url, (.assets[] | "\(.name) \(.size) bytes")' | tee -a "$GITHUB_STEP_SUMMARY"
